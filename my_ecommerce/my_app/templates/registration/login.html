@@ -1,0 +1,156 @@
+{% extends 'base.html' %}
+{% block title %}用户登录{% endblock %}
+
+{% block content %}
+<div class="container" style="max-width:400px; margin-top:60px; background:#fff; padding:30px; border-radius:8px; box-shadow:0 2px 6px rgba(0,0,0,0.05);">
+    <h2 style="text-align:center; margin-bottom:20px;">用户登录</h2>
+
+    <!-- 新增：错误提示区域 -->
+    {% if form.errors %}
+        <div style="margin-bottom:15px; padding:10px; background:#fff0f0; border-left:3px solid #ff4d4f; border-radius:4px; color:#ff4d4f; font-size:14px;">
+            {% if form.non_field_errors %}
+                {{ form.non_field_errors.0 }}
+            {% else %}
+                <p style="margin:0;">请修正以下错误：</p>
+                <ul style="margin:5px 0 0 20px; padding:0;">
+                    {% for field in form %}
+                        {% for error in field.errors %}
+                            <li>{{ field.label }}: {{ error }}</li>
+                        {% endfor %}
+                    {% endfor %}
+                </ul>
+            {% endif %}
+        </div>
+    {% endif %}
+
+    <!-- 新增：成功提示（如密码重置后） -->
+    {% if messages %}
+        {% for message in messages %}
+            <div style="margin-bottom:15px; padding:10px; background:#f0fff4; border-left:3px solid #52c41a; border-radius:4px; color:#238636; font-size:14px;">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <form method="post" style="margin-bottom:20px;">
+    {% csrf_token %}
+
+    <!-- 用户名/手机号输入框 -->
+    <div style="margin-bottom:15px;">
+        <label for="{{ form.username.id_for_label }}" style="display:block; margin-bottom:6px; font-weight:bold; color:#555; font-size:14px;">
+            账号{% if form.username.field.required %}<span style="color:red;">*</span>{% endif %}
+        </label>
+        {{ form.username }}
+        <style>
+            #{{ form.username.id_for_label }} {
+                width:100%;
+                padding:10px;
+                border:1px solid #ddd;
+                border-radius:5px;
+                font-size:14px;
+                box-sizing:border-box;
+            }
+            #{{ form.username.id_for_label }}:focus {
+                outline:none;
+                border-color:#2196f3;
+                box-shadow:0 0 0 2px rgba(33,150,243,0.2);
+            }
+        </style>
+    </div>
+
+    <!-- 密码输入框（带显示/隐藏功能） -->
+    <div style="margin-bottom:15px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+            <label for="{{ form.password.id_for_label }}" style="font-weight:bold; color:#555; font-size:14px;">
+                密码{% if form.password.field.required %}<span style="color:red;">*</span>{% endif %}
+            </label>
+            <a href="{% url 'password_reset' %}" style="font-size:12px; color:#2196f3; text-decoration:none;">忘记密码？</a>
+        </div>
+        <div style="position:relative;">
+            {{ form.password }}
+            <button type="button" id="toggle-password" style="position:absolute; right:10px; top:50%; transform:translateY(-50%); background:transparent; border:none; cursor:pointer; color:#999;">
+                👁️
+            </button>
+        </div>
+        <style>
+            #{{ form.password.id_for_label }} {
+                width:100%;
+                padding:10px;
+                border:1px solid #ddd;
+                border-radius:5px;
+                font-size:14px;
+                box-sizing:border-box;
+            }
+            #{{ form.password.id_for_label }}:focus {
+                outline:none;
+                border-color:#2196f3;
+                box-shadow:0 0 0 2px rgba(33,150,243,0.2);
+            }
+        </style>
+    </div>
+
+    <!-- 登录按钮 -->
+    <button type="submit" style="width:100%; padding:10px; background:#2196f3; color:white; border:none; border-radius:5px; cursor:pointer; font-size:16px; transition:background 0.2s;">
+        登录
+    </button>
+</form>
+
+    <!-- 注册与安全提示 -->
+<div style="margin-top:20px; padding-top:20px; border-top:1px solid #f0f0f0; text-align:center;">
+    <p style="margin:0 0 15px 0; font-size:14px; color:#666;">
+        还没有账户？
+        <a href="{% url 'register' %}" style="color:#2196f3; text-decoration:underline; font-weight:bold;">立即注册</a>
+    </p>
+
+    <!-- 新增：安全提示 -->
+    <div style="font-size:12px; color:#999; line-height:1.5;">
+        <p style="margin:0;">• 请在安全网络环境下登录</p>
+        <p style="margin:0;">• 登录后请及时退出公共设备</p>
+    </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    // 1. 密码显示/隐藏切换
+    const passwordInput = document.querySelector('input[type="password"]');
+    const toggleBtn = document.getElementById('toggle-password');
+
+    if (passwordInput && toggleBtn) {
+        toggleBtn.addEventListener('click', function() {
+            const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
+            passwordInput.setAttribute('type', type);
+            this.textContent = type === 'password' ? '👁️' : '👁️‍🗨️';
+        });
+    }
+
+    // 2. 登录按钮加载状态
+    const form = document.querySelector('form');
+    const submitBtn = form.querySelector('button[type="submit"]');
+
+    if (form && submitBtn) {
+        form.addEventListener('submit', function() {
+            submitBtn.disabled = true;
+            submitBtn.textContent = '登录中...';
+            submitBtn.style.background = '#1976d2';
+        });
+    }
+
+    // 3. 自动聚焦到用户名输入框
+    const usernameInput = document.querySelector('input[name="username"]');
+    if (usernameInput) {
+        usernameInput.focus();
+    }
+
+    // 4. 输入框错误样式
+    {% if form.errors %}
+        {% for field in form %}
+            {% if field.errors %}
+                document.getElementById('{{ field.id_for_label }}').style.borderColor = '#ff4d4f';
+            {% endif %}
+        {% endfor %}
+    {% endif %}
+});
+</script>
+{% endblock %}
+

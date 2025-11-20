@@ -1,0 +1,386 @@
+{% extends 'base.html' %}
+{% block title %}编辑资料{% endblock %}
+
+{% block content %}
+<div class="container" style="max-width:600px; margin:50px auto;">
+    <h2 style="margin-bottom:30px; text-align:center; font-size:24px; color:#333;">编辑个人资料</h2>
+
+    <form method="post" enctype="multipart/form-data"
+          style="background:#fff; padding:30px; border-radius:10px; box-shadow:0 4px 12px rgba(0,0,0,0.08);">
+        {% csrf_token %}
+
+        <!-- 显示表单错误（如果有） -->
+        {% if form.errors %}
+            <div style="background:#fff3cd; color:#856404; padding:10px 15px; border-radius:5px; margin-bottom:20px; border:1px solid #ffeeba;">
+                <strong>请修正以下错误：</strong>
+                <ul style="margin:5px 0 0 20px;">
+                    {% for field in form %}
+                        {% for error in field.errors %}
+                            <li>{{ field.label }}: {{ error }}</li>
+                        {% endfor %}
+                    {% endfor %}
+                    {% for error in form.non_field_errors %}
+                        <li>{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+
+        <!-- 头像上传区域 -->
+{% if form.avatar %}
+<div style="display:flex; flex-direction:column; align-items:center; margin-bottom:30px; padding-bottom:20px; border-bottom:1px solid #f0f0f0;">
+    <h3 style="margin:0 0 15px 0; font-size:16px; color:#555;">头像设置</h3>
+
+    <!-- 当前头像预览（优化默认头像显示） -->
+    <div style="margin-bottom:15px; width:120px; height:120px; position:relative;">
+        {% if user.profile.avatar %}
+            <img src="{{ user.profile.avatar.url }}" alt="当前头像"
+                 style="width:100%; height:100%; border-radius:50%; border:2px solid #eee; object-fit:cover; box-shadow:0 2px 5px rgba(0,0,0,0.1);">
+        {% else %}
+            <!-- 优化默认头像样式 -->
+            <div style="width:100%; height:100%; border-radius:50%; border:2px solid #eee; background:#f5f5f5; display:flex; align-items:center; justify-content:center; color:#999; box-shadow:0 2px 5px rgba(0,0,0,0.1);">
+                <span style="font-size:24px;">👤</span>
+            </div>
+        {% endif %}
+        <!-- 新增：预览图加载状态 -->
+        <div id="avatar-loading" style="display:none; position:absolute; top:0; left:0; width:100%; height:100%; border-radius:50%; background:rgba(255,255,255,0.8); align-items:center; justify-content:center;">
+            <span style="font-size:20px;">加载中...</span>
+        </div>
+    </div>
+
+    <!-- 上传控件（优化交互提示） -->
+    <div style="width:100%; max-width:300px;">
+        <label for="id_{{ form.avatar.name }}" style="display:block; margin-bottom:8px; font-weight:bold; color:#555;">
+            更换头像
+        </label>
+        <!-- 优化：添加拖拽提示文本 -->
+        <div style="position:relative; margin-bottom:8px;">
+            <input type="file" name="{{ form.avatar.name }}" id="id_{{ form.avatar.name }}" accept="image/*"
+                   style="padding:8px; border-radius:5px; border:1px solid #ddd; width:100%; background:#f9f9f9; cursor:pointer; opacity:0; position:absolute; top:0; left:0; z-index:1;">
+            <div style="padding:15px; border-radius:5px; border:1px dashed #ddd; width:100%; background:#f9f9f9; text-align:center; color:#666; font-size:14px;">
+                点击或拖拽图片到此处上传
+            </div>
+        </div>
+        <p style="margin:5px 0 0 0; font-size:12px; color:#666;">
+            <i>支持 JPG、PNG 格式，建议尺寸 200×200px（文件大小不超过5MB）</i>
+        </p>
+    </div>
+
+    <!-- 清空按钮（修正清空逻辑） -->
+    {% if user.profile.avatar %}
+        <button type="button" id="clear_{{ form.avatar.name }}"
+                style="margin-top:10px; padding:5px 15px; background:#f8d7da; color:#721c24; border:1px solid #f5c6cb; border-radius:5px; cursor:pointer; font-size:14px;">
+            移除当前头像
+        </button>
+        <!-- 新增：隐藏的清空标记（用于后端识别） -->
+        <input type="hidden" name="clear_avatar" id="clear_avatar_flag" value="0">
+    {% endif %}
+</div>
+{% endif %}
+
+       <!-- 表单字段：统一样式+专属提示 -->
+<div style="display:flex; flex-direction:column; gap:20px;">
+    <!-- 新增：渲染 UserForm 字段（姓名、邮箱） -->
+    {% if user_form %}
+        {% for field in user_form %}
+        <div>
+            <label for="{{ field.id_for_label }}" style="display:block; margin-bottom:8px; font-weight:bold; color:#555;">
+                {{ field.label }}{% if field.field.required %} <span style="color:red;">*</span>{% endif %}
+            </label>
+
+            {% if field.name == 'email' %}
+                <!-- 邮箱字段：添加格式提示 -->
+                {{ field }}
+                <p style="margin:5px 0 0 0; font-size:12px; color:#666;">
+                    <i>示例：example@xxx.com（用于接收订单通知和密码重置邮件）</i>
+                </p>
+            {% elif field.name in 'first_name last_name' %}
+                <!-- 姓名字段：添加输入提示 -->
+                {{ field }}
+                <p style="margin:5px 0 0 0; font-size:12px; color:#666;">
+                    <i>请填写真实姓名，便于收货信息核对</i>
+                </p>
+            {% else %}
+                <!-- 其他字段：默认样式 -->
+                {{ field }}
+            {% endif %}
+
+            <!-- 字段样式（与原有样式统一） -->
+            <style>
+                #{{ field.id_for_label }} {
+                    width:100%;
+                    padding:10px;
+                    border:1px solid #ddd;
+                    border-radius:5px;
+                    font-size:14px;
+                }
+                #{{ field.id_for_label }}:focus {
+                    outline:none;
+                    border-color:#007bff;
+                    box-shadow:0 0 0 2px rgba(0,123,255,0.25);
+                }
+                /* 错误字段样式 */
+                #{{ field.id_for_label }}.error {
+                    border-color:#dc3545;
+                }
+            </style>
+
+            {% if field.help_text %}
+                <p style="margin:5px 0 0 0; font-size:12px; color:#666;">{{ field.help_text }}</p>
+            {% endif %}
+            <!-- 显示单个字段错误 -->
+            {% if field.errors %}
+                <p style="margin:5px 0 0 0; font-size:12px; color:#dc3545;">{{ field.errors.0 }}</p>
+            {% endif %}
+        </div>
+        {% endfor %}
+
+        <!-- 新增：分隔线（区分基础信息和扩展信息） -->
+        <div style="height:1px; background:#f0f0f0; margin:10px 0;"></div>
+    {% endif %}
+
+    <!-- 原有：渲染 ProfileForm 字段（头像已单独处理，此处渲染简介） -->
+    {% for field in form %}
+        {% if field.name != 'avatar' %}  <!-- 跳过头像字段（已单独处理） -->
+        <div>
+            <!-- 原有 ProfileForm 字段渲染逻辑（保持不变） -->
+            <label for="{{ field.id_for_label }}" style="display:block; margin-bottom:8px; font-weight:bold; color:#555;">
+                {{ field.label }}{% if field.field.required %} <span style="color:red;">*</span>{% endif %}
+            </label>
+
+            {% if field.name == 'bio' %}
+                <!-- 个人简介：添加字数提示 -->
+                {{ field }}
+                <p style="margin:5px 0 0 0; font-size:12px; color:#666;">
+                    <i>限100字以内，简要介绍自己（选填）</i>
+                    <span id="bio-count" style="margin-left:10px;">0/100</span>
+                </p>
+            {% else %}
+                <!-- 其他字段：默认样式 -->
+                {{ field }}
+            {% endif %}
+
+            <!-- 原有字段样式（保持不变） -->
+            <style>
+                #{{ field.id_for_label }} {
+                    width:100%;
+                    padding:10px;
+                    border:1px solid #ddd;
+                    border-radius:5px;
+                    font-size:14px;
+                }
+                #{{ field.id_for_label }}:focus {
+                    outline:none;
+                    border-color:#007bff;
+                    box-shadow:0 0 0 2px rgba(0,123,255,0.25);
+                }
+                /* 文本域单独样式 */
+                textarea#{{ field.id_for_label }} {
+                    min-height:100px;
+                    resize:vertical;
+                    font-family:inherit;
+                    line-height:1.5;
+                }
+                /* 错误字段样式 */
+                #{{ field.id_for_label }}.error {
+                    border-color:#dc3545;
+                }
+            </style>
+
+            {% if field.help_text %}
+                <p style="margin:5px 0 0 0; font-size:12px; color:#666;">{{ field.help_text }}</p>
+            {% endif %}
+            {% if field.errors %}
+                <p style="margin:5px 0 0 0; font-size:12px; color:#dc3545;">{{ field.errors.0 }}</p>
+            {% endif %}
+        </div>
+        {% endif %}
+    {% endfor %}
+</div>
+
+        <!-- 提交按钮区 -->
+<div style="display:flex; justify-content:center; gap:15px; margin-top:30px; padding-top:20px; border-top:1px solid #f0f0f0;">
+    <button type="submit" id="save-btn"
+            style="padding:10px 25px; background:#007bff; color:white; border:none; border-radius:5px; cursor:pointer; font-size:16px; transition:background 0.2s;">
+        保存修改
+    </button>
+    <a href="{% url 'profile' %}"
+       style="padding:10px 25px; background:#f0f0f0; color:#333; border-radius:5px; text-decoration:none; font-size:16px; transition:background 0.2s; text-align:center;">
+        取消
+    </a>
+</div>
+    </form>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const avatarInput = document.querySelector("#id_{{ form.avatar.name }}");
+    const clearAvatarBtn = document.querySelector("#clear_{{ form.avatar.name }}");
+    const clearAvatarFlag = document.querySelector("#clear_avatar_flag");
+    const bioTextarea = document.querySelector("#id_bio");
+    const bioCount = document.querySelector("#bio-count");
+    const saveBtn = document.getElementById("save-btn");
+    const form = document.querySelector('form');
+
+    // 1. 头像操作逻辑优化
+    if (avatarInput) {
+        const previewImg = avatarInput.closest("form").querySelector("img");
+        const loadingEl = document.getElementById("avatar-loading");
+
+        // 显示图片预览（加加载状态）
+        function showPreview(file) {
+            loadingEl.style.display = "flex";
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                if (!previewImg) {
+                    // 动态创建预览元素
+                    const previewContainer = document.querySelector('.container div:has(#id_{{ form.avatar.name }})').previousElementSibling;
+                    const newImg = document.createElement("img");
+                    newImg.style = "width:120px; height:120px; border-radius:50%; border:2px solid #eee; object-fit:cover; margin-bottom:15px; box-shadow:0 2px 5px rgba(0,0,0,0.1);";
+                    previewContainer.appendChild(newImg);
+                    previewContainer.querySelector('div').style.display = "none"; // 隐藏默认头像
+                } else {
+                    previewImg.src = e.target.result;
+                }
+                loadingEl.style.display = "none";
+            };
+            reader.onerror = function() {
+                loadingEl.style.display = "none";
+                alert("图片读取失败，请选择有效图片文件");
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // 监听文件选择
+        avatarInput.addEventListener("change", function() {
+            if (this.files && this.files[0]) {
+                // 验证文件大小（5MB以内）
+                if (this.files[0].size > 5 * 1024 * 1024) {
+                    alert("图片文件过大，请选择5MB以内的图片");
+                    this.value = "";
+                    return;
+                }
+                showPreview(this.files[0]);
+            }
+        });
+
+        // 粘贴上传
+        document.addEventListener("paste", function(event) {
+            const items = event.clipboardData?.items;
+            if (!items) return;
+            for (const item of items) {
+                if (item.kind === "file" && item.type.startsWith("image/")) {
+                    const blob = item.getAsFile();
+                    if (blob && blob.size <= 5 * 1024 * 1024) {
+                        const file = new File([blob], "pasted_avatar.png", { type: blob.type });
+                        const dataTransfer = new DataTransfer();
+                        dataTransfer.items.add(file);
+                        avatarInput.files = dataTransfer.files;
+                        showPreview(file);
+                    } else {
+                        alert("粘贴的图片过大，请选择5MB以内的图片");
+                    }
+                    break;
+                }
+            }
+        });
+
+        // 拖拽上传
+        const uploadArea = avatarInput.nextElementSibling;
+        if (uploadArea) {
+            uploadArea.addEventListener("dragover", e => {
+                e.preventDefault();
+                uploadArea.style.borderColor = "#007bff";
+                uploadArea.style.background = "#f0f7ff";
+            });
+            uploadArea.addEventListener("dragleave", () => {
+                uploadArea.style.borderColor = "#ddd";
+                uploadArea.style.background = "#f9f9f9";
+            });
+            uploadArea.addEventListener("drop", e => {
+                e.preventDefault();
+                uploadArea.style.borderColor = "#ddd";
+                uploadArea.style.background = "#f9f9f9";
+                const file = e.dataTransfer.files[0];
+                if (file && file.type.startsWith("image/")) {
+                    if (file.size > 5 * 1024 * 1024) {
+                        alert("拖拽的图片过大，请选择5MB以内的图片");
+                        return;
+                    }
+                    const dataTransfer = new DataTransfer();
+                    dataTransfer.items.add(file);
+                    avatarInput.files = dataTransfer.files;
+                    showPreview(file);
+                } else {
+                    alert("请拖拽图片文件");
+                }
+            });
+        }
+
+        // 清空头像（修正逻辑：标记清空而非仅改预览）
+        if (clearAvatarBtn && clearAvatarFlag) {
+            clearAvatarBtn.addEventListener("click", function() {
+                if (confirm("确定要移除当前头像吗？")) {
+                    avatarInput.value = "";
+                    clearAvatarFlag.value = "1"; // 标记需要清空头像
+                    // 更新预览
+                    if (previewImg) {
+                        previewImg.src = "/media/avatars/default.png";
+                    }
+                }
+            });
+        }
+    }
+
+    // 2. 个人简介字数统计
+    if (bioTextarea && bioCount) {
+        // 初始化字数
+        bioCount.textContent = `${bioTextarea.value.length}/100`;
+        // 实时更新字数
+        bioTextarea.addEventListener("input", function() {
+            const length = this.value.length;
+            if (length > 100) {
+                this.value = this.value.slice(0, 100);
+                bioCount.textContent = "100/100";
+                bioCount.style.color = "#dc3545";
+            } else {
+                bioCount.textContent = `${length}/100`;
+                bioCount.style.color = length > 80 ? "#ff9800" : "#666";
+            }
+        });
+    }
+
+    // 3. 手机号格式校验
+    const phoneInput = document.querySelector("#id_phone");
+    if (phoneInput) {
+        phoneInput.addEventListener("input", function() {
+            // 只保留数字
+            this.value = this.value.replace(/[^0-9]/g, '');
+            // 限制11位
+            if (this.value.length > 11) {
+                this.value = this.value.slice(0, 11);
+            }
+        });
+    }
+
+    // 4. 表单提交加载状态
+    if (form && saveBtn) {
+        form.addEventListener("submit", function() {
+            saveBtn.disabled = true;
+            saveBtn.textContent = "保存中...";
+            saveBtn.style.background = "#0069d9";
+        });
+    }
+
+    // 5. 标记错误字段样式
+    document.querySelectorAll('.errorlist').forEach(errorEl => {
+        const fieldId = errorEl.closest('div').querySelector('input, textarea').id;
+        document.getElementById(fieldId).classList.add('error');
+    });
+});
+</script>
+{% endblock %}
+
+
+
+

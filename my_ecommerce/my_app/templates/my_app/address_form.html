@@ -1,0 +1,308 @@
+{% extends 'base.html' %}
+{% block title %}{% if address %}编辑地址{% else %}新增地址{% endif %}{% endblock %}
+
+{% block content %}
+<div class="container" style="max-width:600px; margin:50px auto;">
+    <h2 style="margin-bottom:30px; text-align:center; font-size:24px; color:#333;">
+        {% if address %}编辑收货地址{% else %}新增收货地址{% endif %}
+    </h2>
+
+    <form method="post" 
+          style="background:#fff; padding:30px; border-radius:10px; box-shadow:0 4px 12px rgba(0,0,0,0.08);">
+        {% csrf_token %}
+
+        <!-- 错误提示 -->
+        {% if form.errors %}
+            <div style="background:#fff0f0; color:#dc3545; padding:12px 15px; border-radius:5px; margin-bottom:20px; border-left:4px solid #dc3545;">
+                <strong style="display:block; margin-bottom:5px;">请修正以下错误后提交：</strong>
+                <ul style="margin:0; padding-left:20px; line-height:1.6; font-size:14px;">
+                    {% for field in form %}
+                        {% for error in field.errors %}
+                            <li><span style="font-weight:bold;">{{ field.label }}：</span>{{ error }}</li>
+                        {% endfor %}
+                    {% endfor %}
+                    {% for error in form.non_field_errors %}
+                        <li>{{ error }}</li>
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+
+        <!-- 表单字段 -->
+        <div style="display:flex; flex-direction:column; gap:20px;">
+            <div>
+                <label for="{{ form.receiver.id_for_label }}" style="display:block; margin-bottom:8px; font-weight:bold; color:#555;">
+                    收件人 {% if form.receiver.field.required %}<span style="color:red;">*</span>{% endif %}
+                </label>
+                {{ form.receiver }}
+                <style>
+                    #{{ form.receiver.id_for_label }} {
+                        width:100%;
+                        padding:10px;
+                        border:1px solid #ddd;
+                        border-radius:5px;
+                    }
+                    #{{ form.receiver.id_for_label }}:focus {
+                        outline:none;
+                        border-color:#007bff;
+                        box-shadow:0 0 0 2px rgba(0,123,255,0.25);
+                    }
+                </style>
+            </div>
+
+            <div>
+                <label for="{{ form.phone.id_for_label }}" style="display:block; margin-bottom:8px; font-weight:bold; color:#555;">
+                    联系电话 {% if form.phone.field.required %}<span style="color:red;">*</span>{% endif %}
+                </label>
+                {{ form.phone }}
+                <style>
+                    #{{ form.phone.id_for_label }} {
+                        width:100%;
+                        padding:10px;
+                        border:1px solid #ddd;
+                        border-radius:5px;
+                    }
+                    #{{ form.phone.id_for_label }}:focus {
+                        outline:none;
+                        border-color:#007bff;
+                        box-shadow:0 0 0 2px rgba(0,123,255,0.25);
+                    }
+                </style>
+            </div>
+
+            <div>
+                <label style="display:block; margin-bottom:8px; font-weight:bold; color:#555;">
+                    所在地区 {% if form.province.field.required %}<span style="color:red;">*</span>{% endif %}
+                </label>
+                <div style="display:flex; gap:10px; margin-bottom:8px;">
+                    <!-- 省份选择器 -->
+                    <div style="flex:1;">
+                        {{ form.province }}
+                        <p style="margin:5px 0 0 0; font-size:12px; color:#666;">示例：广东省</p>
+                    </div>
+                    <!-- 城市选择器 -->
+                    <div style="flex:1;">
+                        {{ form.city }}
+                        <p style="margin:5px 0 0 0; font-size:12px; color:#666;">示例：深圳市</p>
+                    </div>
+                    <!-- 区县选择器 -->
+                    <div style="flex:1;">
+                        {{ form.district }}
+                        <p style="margin:5px 0 0 0; font-size:12px; color:#666;">示例：南山区</p>
+                    </div>
+                </div>
+                <p style="margin:0; font-size:12px; color:#666;">
+                    <i>提示：请按“省份→城市→区县”顺序选择，确保地址层级正确</i>
+                </p>
+                <style>
+                    select {
+                        width:100%;
+                        padding:10px;
+                        border:1px solid #ddd;
+                        border-radius:5px;
+                        appearance: none; /* 清除默认下拉样式 */
+                        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%23333' viewBox='0 0 16 16'%3E%3Cpath d='M8 11l4-4H4l4 4z'/%3E%3C/svg%3E");
+                        background-repeat: no-repeat;
+                        background-position: right 10px center;
+                        background-size: 12px;
+                    }
+                    select:focus {
+                        outline:none;
+                        border-color:#007bff;
+                        box-shadow:0 0 0 2px rgba(0,123,255,0.25);
+                    }
+                    /* 禁用状态样式优化 */
+                    select:disabled {
+                        background-color:#f8f9fa;
+                        color:#6c757d;
+                        cursor:not-allowed;
+                    }
+                </style>
+            </div>
+
+            <div>
+                <label for="{{ form.detail_address.id_for_label }}" style="display:block; margin-bottom:8px; font-weight:bold; color:#555;">
+                    详细地址 {% if form.detail_address.field.required %}<span style="color:red;">*</span>{% endif %}
+                </label>
+                {{ form.detail_address }}
+                <!-- 新增：详细地址填写引导 -->
+                <p style="margin:5px 0 0 0; font-size:12px; color:#666;">
+                    <i>填写示例：科技园路1号腾讯大厦A座20层（必填门牌号/楼栋/单元，便于快递员送达）</i>
+                </p>
+                <style>
+                    #{{ form.detail_address.id_for_label }} {
+                        width:100%;
+                        padding:10px;
+                        border:1px solid #ddd;
+                        border-radius:5px;
+                        min-height:80px;
+                        resize:vertical;
+                        line-height:1.5; /* 优化文本行高 */
+                    }
+                    #{{ form.detail_address.id_for_label }}::placeholder {
+                        color:#999; /* 占位符颜色优化 */
+                    }
+                    #{{ form.detail_address.id_for_label }}:focus {
+                        outline:none;
+                        border-color:#007bff;
+                        box-shadow:0 0 0 2px rgba(0,123,255,0.25);
+                    }
+                </style>
+            </div>
+
+            <div style="display:flex; align-items:center; margin-top:5px;">
+                <!-- 优化复选框样式 -->
+                <div style="position:relative; width:18px; height:18px;">
+                    {{ form.is_default }}
+                    <!-- 自定义复选框外观 -->
+                    <style>
+                        input[type="checkbox"] {
+                            width:100%;
+                            height:100%;
+                            opacity:0;
+                            cursor:pointer;
+                            position:absolute;
+                            top:0;
+                            left:0;
+                            z-index:1;
+                        }
+                        input[type="checkbox"] + label::before {
+                            content:"";
+                            display:inline-block;
+                            width:18px;
+                            height:18px;
+                            border:1px solid #ddd;
+                            border-radius:3px;
+                            background:#fff;
+                            position:absolute;
+                            top:0;
+                            left:0;
+                        }
+                        input[type="checkbox"]:checked + label::before {
+                            background:#007bff;
+                            border-color:#007bff;
+                        }
+                        input[type="checkbox"]:checked + label::after {
+                            content:"✓";
+                            display:inline-block;
+                            color:white;
+                            font-size:12px;
+                            position:absolute;
+                            top:2px;
+                            left:5px;
+                        }
+                    </style>
+                    <label for="{{ form.is_default.id_for_label }}" style="position:relative; z-index:0;"></label>
+                </div>
+                <!-- 优化标签文本与提示 -->
+                <label for="{{ form.is_default.id_for_label }}" style="margin-left:25px; color:#555; cursor:pointer;">
+                    设为默认地址
+                </label>
+                <!-- 新增：默认地址逻辑提示 -->
+                <p style="margin:0 0 0 10px; font-size:12px; color:#666;">
+                    （设置后，下单时将优先选择此地址）
+                </p>
+            </div>
+        </div>
+
+        <!-- 按钮区 -->
+        <div style="display:flex; justify-content:center; gap:15px; margin-top:30px; padding-top:20px; border-top:1px solid #f0f0f0;">
+            <button type="submit" id="save-btn"
+                    style="padding:10px 25px; background:#007bff; color:white; border:none; border-radius:5px; cursor:pointer; font-size:16px; transition:background 0.2s;">
+                {% if address %}保存修改{% else %}添加地址{% endif %}
+            </button>
+            <a href="{% url 'address_list' %}"
+               style="padding:10px 25px; background:#f0f0f0; color:#333; border-radius:5px; text-decoration:none; font-size:16px; transition:background 0.2s; text-align:center;">
+                取消
+            </a>
+        </div>
+
+        <!-- 新增：提交加载状态和地址联动脚本 -->
+        <!-- 新增：提交加载状态和地址联动脚本 -->
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    // 提交加载状态
+    const form = document.querySelector('form');
+    const saveBtn = document.getElementById('save-btn');
+    if (form && saveBtn) {
+        form.addEventListener('submit', function() {
+            saveBtn.disabled = true;
+            saveBtn.textContent = "保存中...";
+            saveBtn.style.background = "#0069d9";
+        });
+    }
+
+    // 电话输入格式限制
+    const phoneInput = document.getElementById('{{ form.phone.id_for_label }}');
+    if (phoneInput) {
+        phoneInput.addEventListener('input', function() {
+            this.value = this.value.replace(/[^0-9]/g, '');
+            if (this.value.length > 11) {
+                this.value = this.value.slice(0, 11);
+            }
+        });
+    }
+
+    // 地址联动核心逻辑
+    const cityData = {{ cities_json|safe }};  // 从后端获取城市数据
+    const districtData = {{ districts_json|safe }};  // 从后端获取区县数据
+
+    const provinceSelect = document.getElementById('{{ form.province.id_for_label }}');
+    const citySelect = document.getElementById('{{ form.city.id_for_label }}');
+    const districtSelect = document.getElementById('{{ form.district.id_for_label }}');
+
+    // 省份变化时加载对应城市
+    provinceSelect.addEventListener('change', function() {
+        const province = this.value.trim();  // 去除可能的空格
+        citySelect.innerHTML = '<option value="">请选择城市</option>';
+        districtSelect.innerHTML = '<option value="">请选择区/县</option>';
+
+        if (province && cityData[province]) {
+            // 动态添加城市选项
+            cityData[province].forEach(city => {
+                const option = document.createElement('option');
+                option.value = city[0];
+                option.textContent = city[1];
+                citySelect.appendChild(option);
+            });
+        }
+    });
+
+    // 城市变化时加载对应区县
+    citySelect.addEventListener('change', function() {
+        const city = this.value.trim();  // 去除可能的空格
+        districtSelect.innerHTML = '<option value="">请选择区/县</option>';
+
+        if (city && districtData[city]) {
+            // 动态添加区县选项
+            districtData[city].forEach(district => {
+                const option = document.createElement('option');
+                option.value = district[0];
+                option.textContent = district[1];
+                districtSelect.appendChild(option);
+            });
+        }
+    });
+
+    // 初始化已保存地址的联动状态（编辑页面用）
+    const savedProvince = provinceSelect.value.trim();
+    const savedCity = citySelect.value.trim();
+
+    if (savedProvince) {
+        // 触发省份变化事件加载城市
+        provinceSelect.dispatchEvent(new Event('change'));
+
+        // 延迟加载区县（确保城市选项已渲染）
+        setTimeout(() => {
+            if (savedCity) {
+                // 选中保存的城市并触发变化事件加载区县
+                citySelect.value = savedCity;
+                citySelect.dispatchEvent(new Event('change'));
+            }
+        }, 100);  // 100ms延迟确保DOM更新完成
+    }
+});
+</script>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,239 @@
+{% extends 'base.html' %}
+{% block title %}{{ product.name }} - 商品详情{% endblock %}
+
+{% block content %}
+<h1 style="text-align:center; margin-bottom:20px;">商品详情</h1>
+
+<!-- 商品主信息区：优化布局和响应式 -->
+<div style="max-width:1000px; margin:0 auto; border:1px solid #ddd; border-radius:10px; padding:20px; box-shadow:0 2px 8px rgba(0,0,0,0.1);">
+    <div style="display:flex; flex-wrap:wrap; gap:30px;">
+        <!-- 商品图片：支持放大查看 -->
+        <div style="flex:1 1 300px;">
+            <div style="background:#f9f9f9; border-radius:8px; overflow:hidden; cursor:zoom-in;" id="main-image-container">
+                {% if product.image %}
+                    <img src="{{ product.image.url }}" alt="{{ product.name }}"
+                         style="width:100%; height:350px; object-fit:contain; transition:transform 0.3s;"
+                         id="main-image">
+                {% else %}
+                    <div style="width:100%; height:350px; background:#f5f5f5; display:flex; align-items:center; justify-content:center; color:#888;">
+                        暂无图片
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- 商品信息和操作区 -->
+        <div style="flex:1 1 400px;">
+            <h2 style="margin-top:0; margin-bottom:15px; font-size:24px; color:#333;">{{ product.name }}</h2>
+
+            <!-- 价格和分类：突出显示 -->
+            <div style="margin-bottom:15px; padding-bottom:15px; border-bottom:1px dashed #eee;">
+                <p style="font-size:22px; color:#e53935; margin:0 0 10px 0;">
+                    <span style="font-weight:bold;">¥{{ product.price|floatformat:2 }}</span>
+                </p>
+                <p style="margin:0; color:#666;">
+                    分类：<a href="{% url 'product_list' %}?category_id={{ product.category.id }}" style="color:#007bff; text-decoration:none;">{{ product.category.name }}</a>
+                </p>
+            </div>
+
+            <!-- 库存状态：增强视觉提示 -->
+            <div style="margin-bottom:20px; padding:10px; border-radius:6px; background:#f9f9f9;">
+                {% if product.stock <= 0 %}
+                    <p style="color:red; font-weight:bold; margin:0;">库存状态：库存不足 ❌</p>
+                {% elif product.stock <= 5 %}
+                    <p style="color:orange; font-weight:bold; margin:0;">库存状态：库存紧张 ⚠️（剩余 {{ product.stock }} 件）</p>
+                {% else %}
+                    <p style="color:#4caf50; margin:0;">库存状态：充足（剩余 {{ product.stock }} 件）</p>
+                {% endif %}
+            </div>
+
+            <!-- 商品描述：优化排版 -->
+            <div style="margin-bottom:25px;">
+                <h3 style="font-size:16px; margin:0 0 10px 0; color:#333;">商品描述</h3>
+                {% if product.description %}
+                    <div style="line-height:1.8; color:#666; white-space:pre-line;">{{ product.description }}</div>
+                {% else %}
+                    <p style="color:#999;">暂无详细描述。</p>
+                {% endif %}
+            </div>
+
+            <!-- 操作区：优化布局和交互 -->
+            {% if product.stock > 0 %}
+            <div style="background:#f9f9f9; padding:15px; border-radius:8px;">
+                <div style="display:flex; align-items:center; margin-bottom:15px;">
+                    <label style="font-weight:bold; margin-right:10px;">购买数量：</label>
+                    <div style="display:flex; align-items:center; border:1px solid #ddd; border-radius:4px;">
+                        <button type="button" id="decrease-qty" style="width:30px; height:30px; border:none; background:#f0f0f0; cursor:pointer;">-</button>
+                        <input type="number" min="1" max="{{ product.stock }}" value="1" id="quantity-input"
+                               style="width:50px; height:30px; border:none; text-align:center; outline:none;">
+                        <button type="button" id="increase-qty" style="width:30px; height:30px; border:none; background:#f0f0f0; cursor:pointer;">+</button>
+                    </div>
+                    <span style="margin-left:10px; color:#666; font-size:14px;">库存上限：{{ product.stock }}件</span>
+                </div>
+
+                <div style="display:flex; gap:15px; flex-wrap:wrap;">
+                    <!-- 加入购物车 -->
+                    <form id="add-to-cart-form" style="flex:1; min-width:150px;">
+    {% csrf_token %}
+    <input type="hidden" name="product_id" value="{{ product.id }}">
+    <input type="hidden" name="quantity" id="add-to-cart-qty" value="1">
+    <button type="button" id="add-to-cart-btn"
+            style="width:100%; padding:10px 0; background:#ff9800; color:white; border:none; border-radius:4px; cursor:pointer; font-size:16px;">
+        加入购物车
+    </button>
+</form>
+
+                    <!-- 立即下单 -->
+                    <form method="get" action="{% url 'order_create_single' product.id %}" style="flex:1; min-width:150px;">
+                        {% csrf_token %}
+                        <input type="hidden" name="quantity" id="buy-now-qty" value="1">
+                        <button type="submit" style="width:100%; padding:10px 0; background:#e53935; color:white; border:none; border-radius:4px; cursor:pointer; font-size:16px;">
+                            立即下单
+                        </button>
+                    </form>
+                </div>
+            </div>
+            {% else %}
+                <div style="padding:15px; background:#f9f9f9; border-radius:8px; text-align:center;">
+                    <button disabled style="background:#ccc; color:#666; border:none; padding:10px 20px; border-radius:4px; cursor:not-allowed; font-size:16px;">
+                        库存不足，无法购买
+                    </button>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- 推荐商品：优化布局 -->
+{% if related_products %}
+    <h2 style="text-align:center; margin:40px 0 20px; color:#333;">同类推荐</h2>
+    <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(200px, 1fr)); gap:20px; max-width:1000px; margin:0 auto; padding:0 10px;">
+        {% for rp in related_products %}
+        <div style="border:1px solid #ddd; border-radius:8px; padding:10px; text-align:center; box-shadow:0 2px 6px rgba(0,0,0,0.05); transition:transform 0.2s; cursor:pointer;">
+            <a href="{% url 'product_detail' rp.id %}" style="text-decoration:none; color:inherit; display:block; height:100%;">
+                {% if rp.image %}
+                    <img src="{{ rp.image.url }}" alt="{{ rp.name }}" style="width:100%; height:150px; object-fit:contain; margin-bottom:8px;">
+                {% else %}
+                    <div style="width:100%; height:150px; background:#f5f5f5; display:flex; align-items:center; justify-content:center; margin-bottom:8px;">
+                        暂无图片
+                    </div>
+                {% endif %}
+                <p style="font-weight:bold; margin:0 0 5px 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{{ rp.name }}</p>
+                <p style="color:#e53935; margin:0; font-weight:bold;">¥{{ rp.price|floatformat:2 }}</p>
+            </a>
+        </div>
+        {% endfor %}
+    </div>
+{% endif %}
+
+<!-- 返回按钮 -->
+<div style="text-align:center; margin:30px 0;">
+    <a href="{% url 'product_list' %}">
+        <button style="padding:8px 16px; background:#4caf50; color:white; border:none; border-radius:5px; cursor:pointer;">
+            返回商品列表
+        </button>
+    </a>
+</div>
+
+<!-- 图片放大和数量控制脚本 -->
+<script>
+document.addEventListener("DOMContentLoaded", function(){
+    // 数量增减控制
+    const qtyInput = document.getElementById("quantity-input");
+    const cartQty = document.getElementById("add-to-cart-qty");
+    const buyQty = document.getElementById("buy-now-qty");
+    const decreaseBtn = document.getElementById("decrease-qty");
+    const increaseBtn = document.getElementById("increase-qty");
+    const maxQty = parseInt(qtyInput.max) || 1;
+
+    // 同步数量输入
+    const syncQty = (val) => {
+        qtyInput.value = val;
+        cartQty.value = val;
+        buyQty.value = val;
+    };
+
+    // 减少数量
+    decreaseBtn?.addEventListener("click", () => {
+        let current = parseInt(qtyInput.value) || 1;
+        if (current > 1) syncQty(current - 1);
+    });
+
+    // 增加数量
+    increaseBtn?.addEventListener("click", () => {
+        let current = parseInt(qtyInput.value) || 1;
+        if (current < maxQty) syncQty(current + 1);
+    });
+
+    // 手动输入限制
+    qtyInput?.addEventListener("input", () => {
+        let val = parseInt(qtyInput.value) || 1;
+        if (val < 1) val = 1;
+        if (val > maxQty) val = maxQty;
+        syncQty(val);
+    });
+
+    // 商品图片放大效果
+    const imgContainer = document.getElementById("main-image-container");
+    const mainImg = document.getElementById("main-image");
+    if (imgContainer && mainImg) {
+        imgContainer.addEventListener("mouseenter", () => {
+            mainImg.style.transform = "scale(1.05)";
+        });
+        imgContainer.addEventListener("mouseleave", () => {
+            mainImg.style.transform = "scale(1)";
+        });
+    }
+
+    // 推荐商品卡片悬停效果
+    document.querySelectorAll('.related-product-card').forEach(card => {
+        card.addEventListener('mouseenter', () => {
+            card.style.transform = 'translateY(-5px)';
+        });
+        card.addEventListener('mouseleave', () => {
+            card.style.transform = 'translateY(0)';
+        });
+    });
+
+    // 新增：加入购物车的AJAX逻辑
+    const addToCartBtn = document.getElementById('add-to-cart-btn');
+    if (addToCartBtn) {
+        addToCartBtn.addEventListener('click', function() {
+            // 获取数据
+            const productId = {{ product.id }};
+            const quantity = parseInt(document.getElementById('add-to-cart-qty').value) || 1;
+            const csrfToken = document.querySelector('input[name="csrfmiddlewaretoken"]').value;
+
+            // 发送AJAX请求
+            fetch(`{% url 'add_to_cart' product.id %}`, {  // 假设add_to_cart是处理路由
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRFToken': csrfToken
+                },
+                body: JSON.stringify({ quantity: quantity })
+            })
+            .then(response => response.json())
+            .then(data => {
+                // 弹出消息提示
+                if (data.success) {
+                    // 成功消息（绿色背景示例）
+                    alert(`✅ 成功加入购物车：${data.message}`);
+                    // 可选：更新页面购物车图标数量
+                } else {
+                    // 失败消息（红色背景示例）
+                    alert(`❌ 加入失败：${data.message}`);
+                }
+            })
+            .catch(error => {
+                alert('❌ 网络错误，请重试');
+                console.error(error);
+            });
+        });
+    }
+
+
+});
+</script>
+{% endblock %}
+

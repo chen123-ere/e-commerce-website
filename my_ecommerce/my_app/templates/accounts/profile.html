@@ -1,0 +1,208 @@
+{% extends 'base.html' %}
+{% block title %}个人中心{% endblock %}
+
+{% block content %}
+<div class="container" style="max-width:800px; margin:40px auto;">
+    <!-- 页面标题 -->
+    <h2 style="text-align:center; margin-bottom:30px; color:#333;">个人中心</h2>
+
+    <div style="display:flex; flex-wrap:wrap; gap:30px;">
+        <!-- 左侧：个人信息卡片 -->
+        <div style="flex:1 1 300px; background:#fff; padding:25px; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.05);">
+            <h3 style="margin-top:0; padding-bottom:15px; border-bottom:1px solid #f0f0f0;">基本信息</h3>
+
+            <!-- 头像区域：增加上传入口提示 -->
+            <div style="text-align:center; margin-bottom:20px;">
+                {% if user.profile.avatar %}
+                    <img src="{{ user.profile.avatar.url }}" alt="头像" style="width:150px; height:150px; border-radius:50%; object-fit:cover; margin-bottom:10px;">
+                {% else %}
+                    <img src="/media/avatars/default.png" alt="默认头像" style="width:150px; height:150px; border-radius:50%; margin-bottom:10px;">
+                {% endif %}
+                <p style="font-size:14px; color:#666;">
+                    <a href="{% url 'profile_edit' %}" style="color:#007bff; text-decoration:underline;">更换头像</a>
+                </p>
+            </div>
+
+            <!-- 核心信息列表：优化布局和空值提示 -->
+            <ul style="list-style:none; padding:0; margin:0;">
+                <li style="padding:8px 0; border-bottom:1px dashed #f0f0f0; display:flex;">
+                    <span style="width:30%; color:#666;">用户名：</span>
+                    <span style="flex:1; font-weight:bold;">{{ user.username }}</span>
+                </li>
+                <li style="padding:8px 0; border-bottom:1px dashed #f0f0f0; display:flex;">
+                    <span style="width:30%; color:#666;">邮箱：</span>
+                    <span style="flex:1;">{{ user.email|default:"未绑定" }}</span>
+                </li>
+                <li style="padding:8px 0; border-bottom:1px dashed #f0f0f0; display:flex;">
+                    <span style="width:30%; color:#666;">注册时间：</span>
+                    <span style="flex:1;">{{ user.date_joined|date:"Y年m月d日 H:i" }}</span>
+                </li>
+                <li style="padding:8px 0; border-bottom:1px dashed #f0f0f0; display:flex;">
+                    <span style="width:30%; color:#666;">联系电话：</span>
+                    <span style="flex:1;">{{ user.profile.phone|default:"未填写" }}</span>
+                </li>
+                                <li style="padding:8px 0; border-bottom:1px dashed #f0f0f0; display:flex;">
+                    <span style="width:30%; color:#666;">常用地址：</span>
+                    <span style="flex:1;">
+                        {% if user.profile.address %}
+                            {{ user.profile.address|truncatechars:25 }}
+                            <a href="{% url 'address_list' %}" style="margin-left:8px; color:#007bff; font-size:12px; text-decoration:underline;">管理</a>
+                        {% else %}
+                            <a href="{% url 'address_create' %}" style="color:#007bff; text-decoration:underline;">未填写，点击添加</a>
+                        {% endif %}
+                    </span>
+                </li>
+                <!-- 新增：订单统计（显示关键订单数量） -->
+                <li style="padding:8px 0; border-bottom:1px dashed #f0f0f0; display:flex; align-items:center;">
+                    <span style="width:30%; color:#666;">订单统计：</span>
+                    <div style="flex:1; display:flex; gap:15px;">
+                        <a href="{% url 'order_history' %}?status=pending" style="color:#ff9800; text-decoration:none;">
+                            待支付<span style="margin-left:3px; padding:1px 5px; background:#fff3cd; border-radius:10px; font-size:12px; font-weight:normal;">{{ pending_order_count|default:0 }}</span>
+                        </a>
+                        <a href="{% url 'order_history' %}?status=paid" style="color:#28a745; text-decoration:none;">
+                            已支付<span style="margin-left:3px; padding:1px 5px; background:#d4edda; border-radius:10px; font-size:12px; font-weight:normal;">{{ paid_order_count|default:0 }}</span>
+                        </a>
+                        <a href="{% url 'order_history' %}" style="color:#6c757d; text-decoration:none; font-size:14px;">
+                            全部
+                        </a>
+                    </div>
+                </li>
+                <li style="padding:8px 0; display:flex;">
+                    <span style="width:30%; color:#666;">个人简介：</span>
+                    <span style="flex:1;">
+                        {% if user.profile.bio %}
+                            {{ user.profile.bio|truncatechars:30 }}
+                        {% else %}
+                            <span style="color:#999;">未填写</span>
+                        {% endif %}
+                    </span>
+                </li>
+            </ul>
+
+                        <!-- 操作按钮：优化样式和交互 -->
+            <div style="margin-top:25px; display:flex; gap:10px; flex-wrap:wrap;">
+                <a href="{% url 'profile_edit' %}" style="flex:1; text-align:center; padding:10px 0; background:#007bff; color:white; border-radius:5px; text-decoration:none; transition:background 0.2s;">
+                    编辑资料
+                </a>
+                <a href="{% url 'password_change' %}" style="flex:1; text-align:center; padding:10px 0; background:#6c757d; color:white; border-radius:5px; text-decoration:none; transition:background 0.2s;">
+                    修改密码
+                </a>
+                <!-- 新增：退出登录按钮 -->
+                <form method="post" action="{% url 'logout' %}" style="flex:1; margin:0;">
+                    {% csrf_token %}
+                    <button type="submit" onclick="return confirm('确定要退出登录吗？')"
+                            style="width:100%; padding:10px 0; background:#dc3545; color:white; border:none; border-radius:5px; cursor:pointer; transition:background 0.2s; font-size:14px;">
+                        退出登录
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- 右侧：快捷功能区 -->
+        <div style="flex:1 1 250px; display:flex; flex-direction:column; gap:20px;">
+            <!-- 订单快捷入口 -->
+                        <!-- 订单快捷入口（补充数量提示） -->
+            <div style="background:#fff; padding:20px; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.05);">
+                <h3 style="margin-top:0; padding-bottom:15px; border-bottom:1px solid #f0f0f0;">我的订单</h3>
+                <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin-top:15px;">
+                    <a href="{% url 'order_history' %}?status=pending" style="text-align:center; text-decoration:none; flex:1; padding:15px 0; border-radius:6px; transition:background 0.2s;">
+                        <div style="color:#ff9800; font-size:24px; margin-bottom:5px;">⏳</div>
+                        <div style="color:#333; font-size:14px;">待支付</div>
+                        {% if pending_order_count > 0 %}
+                            <div style="margin-top:5px; padding:2px 6px; background:#ff9800; color:white; border-radius:10px; font-size:12px; display:inline-block;">
+                                {{ pending_order_count }}
+                            </div>
+                        {% endif %}
+                    </a>
+                    <a href="{% url 'order_history' %}?status=paid" style="text-align:center; text-decoration:none; flex:1; padding:15px 0; border-radius:6px; transition:background 0.2s;">
+                        <div style="color:#28a745; font-size:24px; margin-bottom:5px;">✅</div>
+                        <div style="color:#333; font-size:14px;">已支付</div>
+                        {% if paid_order_count > 0 %}
+                            <div style="margin-top:5px; padding:2px 6px; background:#28a745; color:white; border-radius:10px; font-size:12px; display:inline-block;">
+                                {{ paid_order_count }}
+                            </div>
+                        {% endif %}
+                    </a>
+                    <a href="{% url 'order_history' %}?status=refunded" style="text-align:center; text-decoration:none; flex:1; padding:15px 0; border-radius:6px; transition:background 0.2s;">
+                        <div style="color:#17a2b8; font-size:24px; margin-bottom:5px;">💸</div>
+                        <div style="color:#333; font-size:14px;">已退款</div>
+                        {% if refunded_order_count > 0 %}
+                            <div style="margin-top:5px; padding:2px 6px; background:#17a2b8; color:white; border-radius:10px; font-size:12px; display:inline-block;">
+                                {{ refunded_order_count }}
+                            </div>
+                        {% endif %}
+                    </a>
+                    <a href="{% url 'order_history' %}" style="text-align:center; text-decoration:none; flex:1; padding:15px 0; border-radius:6px; transition:background 0.2s;">
+                        <div style="color:#6c757d; font-size:24px; margin-bottom:5px;">📋</div>
+                        <div style="color:#333; font-size:14px;">全部</div>
+                        <div style="margin-top:5px; padding:2px 6px; background:#6c757d; color:white; border-radius:10px; font-size:12px; display:inline-block;">
+                            {{ total_order_count }}
+                        </div>
+                    </a>
+                </div>
+            </div>
+
+                        <!-- 其他快捷功能（新增售后入口） -->
+            <div style="background:#fff; padding:20px; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.05);">
+                <h3 style="margin-top:0; padding-bottom:15px; border-bottom:1px solid #f0f0f0;">快捷功能</h3>
+                <div style="display:flex; flex-direction:column; gap:10px; margin-top:15px;">
+                    <a href="{% url 'cart_list' %}" style="display:flex; align-items:center; gap:10px; padding:12px; border-radius:5px; background:#f8f9fa; text-decoration:none; color:#333; transition:background 0.2s;">
+                        <span style="font-size:18px; width:20px; text-align:center;">🛒</span>
+                        <span>我的购物车</span>
+                        <!-- 可选：添加购物车商品数量提示 -->
+                        {% if cart_item_count > 0 %}
+                            <span style="margin-left:auto; padding:2px 8px; background:#007bff; color:white; border-radius:10px; font-size:12px;">
+                                {{ cart_item_count }}件
+                            </span>
+                        {% endif %}
+                    </a>
+                    <a href="{% url 'address_list' %}" style="display:flex; align-items:center; gap:10px; padding:12px; border-radius:5px; background:#f8f9fa; text-decoration:none; color:#333; transition:background 0.2s;">
+                        <span style="font-size:18px; width:20px; text-align:center;">🏠</span>
+                        <span>地址管理</span>
+                    </a>
+                    <!-- 新增：售后咨询入口 -->
+                    <a href="javascript:alert('售后咨询请联系：400-XXX-XXXX（工作日9:00-18:00）')" style="display:flex; align-items:center; gap:10px; padding:12px; border-radius:5px; background:#f8f9fa; text-decoration:none; color:#333; transition:background 0.2s;">
+                        <span style="font-size:18px; width:20px; text-align:center;">📞</span>
+                        <span>售后咨询</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+        </div>
+</div>
+
+<!-- 新增：交互优化脚本 -->
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    // 1. 快捷入口悬停效果
+    const quickLinks = document.querySelectorAll('.container a[href^="{% url 'order_history' %}"], .container a[href^="{% url 'cart_list' %}"], .container a[href^="{% url 'address_list' %}"]');
+    quickLinks.forEach(link => {
+        link.addEventListener('mouseenter', function() {
+            this.style.background = '#e9f5fe';
+        });
+        link.addEventListener('mouseleave', function() {
+            this.style.background = '';
+        });
+    });
+
+    // 2. 头像点击跳转编辑
+    const avatarImg = document.querySelector('.container img[alt="头像"], .container img[alt="默认头像"]');
+    if (avatarImg) {
+        avatarImg.style.cursor = 'pointer';
+        avatarImg.addEventListener('click', function() {
+            window.location.href = "{% url 'profile_edit' %}";
+        });
+    }
+
+    // 3. 未绑定邮箱提示
+    const emailText = document.querySelector('.container li:has(span:contains("邮箱：")) span:last-child');
+    if (emailText && emailText.textContent.includes('未绑定')) {
+        emailText.style.color = '#dc3545';
+        emailText.addEventListener('click', function() {
+            alert('请在“编辑资料”中绑定邮箱，用于接收订单通知和密码重置邮件');
+        });
+    }
+});
+</script>
+{% endblock %}
+

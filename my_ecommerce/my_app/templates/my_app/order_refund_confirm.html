@@ -1,0 +1,187 @@
+{% extends 'base.html' %}
+{% block title %}申请退款 - 订单 {{ order.id }}{% endblock %}
+
+{% block content %}
+<h1 style="text-align:center; margin:20px 0;">申请退款确认</h1>
+
+<div style="max-width:600px; margin:0 auto; border:1px solid #eee; border-radius:10px; padding:25px; background:#fff; box-shadow:0 2px 8px rgba(0,0,0,0.05);">
+    <!-- 退款提示 -->
+    <div style="background:#fff8e1; padding:12px; border-radius:6px; margin-bottom:20px; border-left:4px solid #ffb300;">
+        <p style="margin:0; color:#e65100; font-size:14px;">
+            ⚠️ 请确认退款信息，提交后将发起支付宝退款申请，退款金额将原路返回支付账户。
+        </p>
+    </div>
+
+    <!-- 新增：退款条件限制 -->
+    <div style="background:#fff0f0; padding:12px; border-radius:6px; margin-bottom:20px; border-left:4px solid #dc3545; font-size:14px; color:#721c24;">
+        <p style="margin:0 0 8px 0; font-weight:bold;">⚠️ 退款条件说明：</p>
+        <ul style="margin:0; padding-left:20px; line-height:1.5;">
+            <li>若商品已发货（物流单号已生成），需先将商品退回至商家指定地址，商家签收后才会处理退款；</li>
+            <li>退款申请仅支持订单支付后7天内提交，超过时效将无法申请；</li>
+            <li>若已开具发票，需将发票一同退回，否则将扣除发票金额对应的税费（税率13%）；</li>
+            <li>提交申请后，商家将在24小时内审核，审核通过后1-3个工作日内完成退款。</li>
+        </ul>
+    </div>
+
+    <!-- 订单基本信息 -->
+    <div style="margin-bottom:20px; padding-bottom:15px; border-bottom:1px dashed #eee;">
+        <p><strong>订单编号：</strong>{{ order.id }}</p>
+        <p><strong>支付时间：</strong>{{ order.paid_at|date:"Y-m-d H:i:s" }}</p>
+        <p><strong>收货地址：</strong>{{ order.address|default:"未填写地址" }}</p>
+        <!-- 新增：物流状态 -->
+        <p><strong>物流状态：</strong>
+            {% if order.logistics_no %}
+                <span style="color:#dc3545;">已发货（物流单号：{{ order.logistics_no }}）→ 需先退货</span>
+            {% else %}
+                <span style="color:#28a745;">未发货 → 可直接退款</span>
+            {% endif %}
+        </p>
+    </div>
+
+    <!-- 商品明细 -->
+    <div style="margin-bottom:20px;">
+        <h3 style="margin:0 0 10px 0; font-size:16px;">商品明细</h3>
+        <ul style="padding-left:20px; margin:0;">
+            {% for item in product_info %}
+                <li>
+                    {{ item.name }}
+                    {% if item.quantity != "-" %} × {{ item.quantity }}{% endif %}
+                    {% if item.price != "-" %} | 单价 ¥{{ item.price|floatformat:2 }}{% endif %}
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <!-- 退款金额 -->
+    <div style="margin-bottom:25px; padding:15px; background:#f8f9fa; border-radius:8px; text-align:center;">
+        <p style="margin:0 0 5px 0; color:#666; font-size:14px;">申请退款金额</p>
+        <p style="margin:0; font-size:28px; color:#dc3545; font-weight:bold;">¥{{ total_amount|floatformat:2 }}</p>
+    </div>
+
+    <!-- 退款原因（优化为单选+补充说明，合并为一个表单） -->
+    <div style="margin-bottom:25px;">
+        <form id="refund-form" method="post" action="{% url 'order_refund_confirm' order.id %}">
+            {% csrf_token %}
+            <label style="display:block; margin-bottom:8px; font-weight:bold;">退款原因 <span style="color:red;">*</span>（请选择主要原因）</label>
+            <!-- 预设退款原因单选 -->
+            <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:15px;">
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                    <input type="radio" name="refund_reason_type" value="quality" required
+                           style="width:16px; height:16px; cursor:pointer;">
+                    <span>商品质量问题（如破损、功能异常）</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                    <input type="radio" name="refund_reason_type" value="wrong_item"
+                           style="width:16px; height:16px; cursor:pointer;">
+                    <span>发错商品/型号/尺寸</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                    <input type="radio" name="refund_reason_type" value="duplicate"
+                           style="width:16px; height:16px; cursor:pointer;">
+                    <span>重复下单/误拍</span>
+                </label>
+                <label style="display:flex; align-items:center; gap:8px; cursor:pointer;">
+                    <input type="radio" name="refund_reason_type" value="other"
+                           style="width:16px; height:16px; cursor:pointer;">
+                    <span>其他原因</span>
+                </label>
+            </div>
+            <!-- 补充说明文本框（可选） -->
+            <label style="display:block; margin-bottom:8px; font-weight:normal; font-size:14px; color:#666;">
+                补充说明（选填，如商品问题描述、退款特殊需求等）
+            </label>
+            <textarea name="refund_reason_detail" rows="3"
+                      style="width:100%; padding:10px; border:1px solid #ddd; border-radius:4px; resize:vertical; margin-bottom:25px;"
+                      placeholder="请详细描述退款原因（选填，有助于快速处理）"></textarea>
+
+            <!-- 操作按钮 -->
+            <div style="display:flex; gap:15px; justify-content:center; flex-wrap:wrap;">
+                <button type="submit" id="refund-submit-btn"
+                        style="padding:10px 20px; background:#dc3545; color:white; border:none; border-radius:4px; cursor:pointer; font-size:16px; transition:background 0.2s;">
+                    确认申请退款
+                </button>
+                <a href="{% url 'order_detail' order.id %}">
+                    <button type="button"
+                            style="padding:10px 20px; background:#6c757d; color:white; border:none; border-radius:4px; cursor:pointer; font-size:16px;">
+                        取消
+                    </button>
+                </a>
+            </div>
+        </form>
+
+        <!-- 新增：提交后成功提示（默认隐藏） -->
+        <div id="refund-success-tip" style="display:none; margin-top:20px; padding:15px; background:#d4edda; color:#155724; border-radius:6px; text-align:center;">
+            <p style="margin:0; font-size:16px;">✅ 退款申请已提交成功！</p>
+            <p style="margin:8px 0 0 0; font-size:14px;">
+                商家将在24小时内审核，可在<a href="{% url 'order_detail' order.id %}" style="color:#155724; text-decoration:underline;">订单详情页</a>查看进度
+            </p>
+        </div>
+    </div>
+</div>
+
+<!-- 退款说明 -->
+<div style="max-width:600px; margin:20px auto; padding:15px; background:#f8f9fa; border-radius:8px; font-size:14px; color:#666;">
+    <h4 style="margin:0 0 10px 0; color:#333; font-size:15px;">退款说明</h4>
+    <ul style="margin:0; padding-left:20px; line-height:1.6;">
+        <li>退款申请提交后，将自动发起支付宝退款流程。</li>
+        <li>退款金额将原路返回至支付时使用的支付宝账户。</li>
+        <li>一般情况下，退款将在1-3个工作日内到账，具体以银行处理时间为准。</li>
+        <li>若有疑问，请联系客服。</li>
+    </ul>
+</div>
+
+<!-- 加载状态与成功提示JS -->
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const refundForm = document.getElementById("refund-form");
+    const submitBtn = document.getElementById("refund-submit-btn");
+    const successTip = document.getElementById("refund-success-tip");
+
+    if (refundForm && submitBtn) {
+        // 表单提交事件：加载状态+二次确认
+        refundForm.addEventListener("submit", function(e) {
+            // 二次确认退款
+            const confirmRefund = confirm('确定要申请退款吗？\n- 已发货商品需先退货才能到账\n- 退款将在1-3个工作日内原路返回');
+            if (!confirmRefund) {
+                e.preventDefault();
+                return;
+            }
+
+            // 验证是否选择退款原因（兜底）
+            const reasonChecked = document.querySelector('input[name="refund_reason_type"]:checked');
+            if (!reasonChecked) {
+                alert("请选择退款原因后再提交！");
+                e.preventDefault();
+                return;
+            }
+
+            // 禁用按钮并显示加载状态
+            submitBtn.disabled = true;
+            submitBtn.textContent = "提交中...";
+            submitBtn.style.background = "#b92c2c";
+
+            // 30秒超时恢复按钮（防止卡死）
+            setTimeout(() => {
+                if (submitBtn.disabled) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = "确认申请退款";
+                    submitBtn.style.background = "#dc3545";
+                    alert("提交超时，请重试！");
+                }
+            }, 30000);
+        });
+
+        // 检查URL参数：显示成功提示（需后端配合传递?success=1）
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get("success") === "1") {
+            // 隐藏表单，显示成功提示
+            refundForm.style.display = "none";
+            successTip.style.display = "block";
+            // 移除URL参数，避免刷新后重复显示
+            window.history.replaceState({}, document.title, window.location.pathname);
+        }
+    }
+});
+</script>
+{% endblock %}
+

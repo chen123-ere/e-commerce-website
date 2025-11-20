@@ -1,0 +1,121 @@
+{% extends 'base.html' %}
+{% block title %}管理收货地址{% endblock %}
+
+{% block content %}
+<div class="container" style="max-width:800px; margin:50px auto;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:30px;">
+        <h2 style="font-size:24px; color:#333; margin:0;">管理收货地址</h2>
+        <a href="{% url 'address_create' %}" 
+           style="padding:8px 15px; background:#2196f3; color:white; border-radius:5px; text-decoration:none; font-size:14px;">
+            + 新增地址
+        </a>
+    </div>
+
+    <!-- 地址列表 -->
+    <div style="display:flex; flex-direction:column; gap:15px;">
+        {% if addresses %}
+            {% for address in addresses %}
+            <div class="address-card" style="background:#fff; padding:20px; border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,0.05); border-left:3px solid #2196f3;">
+                <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+    <h3 style="margin:0; font-size:16px; color:#333;">
+        {{ address.receiver }}（{{ address.phone }}）
+        <!-- 优化：默认地址标签样式 -->
+        {% if address.is_default %}
+            <span style="margin-left:10px; background:#e6f7ff; color:#1890ff; padding:3px 8px; border-radius:4px; font-size:12px; font-weight:normal;">
+                默认收货地址
+            </span>
+        {% endif %}
+    </h3>
+    <div style="gap:10px; display:flex; align-items:center;">
+        <!-- 新增：设为默认地址按钮（非默认地址显示） -->
+        {% if not address.is_default %}
+            <form method="post" action="{% url 'address_edit' address.id %}" style="display:inline;">
+                {% csrf_token %}
+                <input type="hidden" name="set_default" value="1">
+                <button type="submit"
+                        style="border:none; background:transparent; color:#2196f3; cursor:pointer; font-size:14px; padding:0;">
+                    设为默认
+                </button>
+            </form>
+        {% else %}
+            <!-- 默认地址显示“默认地址”文本，不可点击 -->
+            <span style="color:#999; font-size:14px;">默认地址</span>
+        {% endif %}
+        <!-- 原有编辑、删除按钮 -->
+        <a href="{% url 'address_edit' address.id %}"
+           style="color:#2196f3; text-decoration:none; font-size:14px;">编辑</a>
+        <a href="{% url 'address_delete' address.id %}"
+           style="color:#ff4d4f; text-decoration:none; font-size:14px;"
+           onclick="return confirm('确定要删除这个地址吗？删除后不可恢复！')">删除</a>
+    </div>
+</div>
+                <p style="margin:0; color:#666; line-height:1.6; font-size:14px;">
+    <!-- 优化：地址一行展示，避免换行 -->
+    <span style="display:inline-block; width:60px; color:#333; font-weight:normal;">地址：</span>
+    {{ address.province }}{{ address.city }}{{ address.district }}{{ address.detail_address }}
+</p>
+<!-- 新增：电话快捷复制（提升移动端体验） -->
+<p style="margin:8px 0 0 0; color:#666; font-size:14px;">
+    <span style="display:inline-block; width:60px; color:#333; font-weight:normal;">电话：</span>
+    <span id="phone-{{ address.id }}" style="cursor:pointer;" onclick="copyPhone('{{ address.id }}')">
+        {{ address.phone }} <i style="font-style:normal; color:#2196f3; margin-left:5px;">点击复制</i>
+    </span>
+</p>
+            </div>
+            {% endfor %}
+        {% else %}
+            <!-- 优化：空状态样式，增加引导性 -->
+        <div style="background:#f9f9f9; padding:50px 20px; text-align:center; border-radius:8px; color:#999; border:1px dashed #eee;">
+            <p style="margin:0 0 15px 0; font-size:16px;">暂无收货地址</p>
+            <p style="margin:0 0 20px 0; font-size:14px; color:#666;">添加地址后，下单时可直接选择，无需重复填写</p>
+            <a href="{% url 'address_create' %}"
+               style="display:inline-block; padding:10px 20px; background:#2196f3; color:white; border-radius:5px; text-decoration:none; font-size:14px;">
+                + 立即添加收货地址
+            </a>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- 返回按钮 -->
+<div style="margin-top:30px; text-align:center;">
+    <a href="{% url 'profile' %}"
+       style="display:inline-block; padding:10px 20px; background:#f0f0f0; color:#333; border-radius:5px; text-decoration:none; font-size:14px; min-width:120px; text-align:center;">
+        返回个人中心
+    </a>
+    <!-- 新增：快速去下单按钮（提升转化） -->
+    <a href="{% url 'product_list' %}"
+       style="display:inline-block; margin-left:10px; padding:10px 20px; background:#2196f3; color:white; border-radius:5px; text-decoration:none; font-size:14px; min-width:120px; text-align:center;">
+        去挑选商品
+    </a>
+</div>
+</div>
+
+
+<!-- 新增：电话复制脚本 -->
+<script>
+function copyPhone(addressId) {
+    const phoneEl = document.getElementById(`phone-${addressId}`);
+    const phone = phoneEl.textContent.trim().split(' ')[0]; // 提取纯手机号
+    navigator.clipboard.writeText(phone).then(() => {
+        // 复制成功提示
+        const originalText = phoneEl.innerHTML;
+        phoneEl.innerHTML = `${phone} <i style="font-style:normal; color:#4CAF50; margin-left:5px;">已复制</i>`;
+        // 2秒后恢复原文本
+        setTimeout(() => {
+            phoneEl.innerHTML = originalText;
+        }, 2000);
+    }).catch(() => {
+        alert("复制失败，请手动复制手机号");
+    });
+}
+
+// 移动端适配：地址卡片间距调整
+if (window.innerWidth <= 768) {
+    const addressCards = document.querySelectorAll('.address-card');
+    addressCards.forEach(card => {
+        card.style.padding = '15px';
+        card.style.gap = '8px';
+    });
+}
+</script>
+{% endblock %}

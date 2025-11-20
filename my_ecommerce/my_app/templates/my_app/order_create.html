@@ -1,0 +1,257 @@
+{% extends 'base.html' %}
+{% block title %}确认订单{% endblock %}
+
+{% block content %}
+<h1 style="text-align:center; margin-bottom:20px;">确认订单</h1>
+
+<div style="max-width:600px; margin:0 auto; border:1px solid #ddd; border-radius:8px; padding:20px; box-shadow:0 2px 6px rgba(0,0,0,0.1);">
+    {% if product %}
+    <form action="{% url 'order_create_single' product_id=product.id %}" method="post" novalidate style="display:flex; flex-direction:column; gap:15px;">
+{% elif order %}
+    <form action="{% url 'order_create_multi' order_id=order.id %}" method="post" novalidate style="display:flex; flex-direction:column; gap:15px;">
+{% else %}
+    <form method="post" novalidate style="display:flex; flex-direction:column; gap:15px;">
+{% endif %}
+        {% csrf_token %}
+
+        <!-- 1. 订单信息区域（结构化展示） -->
+<div style="margin-bottom:15px; padding-bottom:15px; border-bottom:1px solid #f0f0f0;">
+    <h3 style="margin:0 0 10px 0; font-size:16px; color:#333;">订单信息</h3>
+    {% if product %}
+        <!-- 单商品订单 -->
+        <div style="display:flex; flex-wrap:wrap; gap:15px; margin-bottom:10px;">
+            <div style="flex:1; min-width:200px;">
+                <p style="margin:5px 0;"><strong>商品名称：</strong>{{ product.name }}</p>
+                <p style="margin:5px 0;"><strong>单价：</strong>¥{{ product.price|floatformat:2 }}</p>
+            </div>
+            <div style="flex:1; min-width:200px;">
+                <p style="margin:5px 0;"><strong>购买数量：</strong></p>
+                <input type="number" name="quantity" value="1" min="1" max="{{ product.stock }}"
+                       style="width:80px; padding:8px; border:1px solid #ddd; border-radius:4px;"
+                       oninput="updateSubtotal(this)">
+                <p style="margin:5px 0; font-size:12px; color:#666;">库存：{{ product.stock }}件（超出将自动调整）</p>
+            </div>
+        </div>
+        <p style="margin:10px 0; font-size:16px;">
+            <strong>订单小计：</strong>¥<span id="subtotal">{{ product.price|floatformat:2 }}</span>
+        </p>
+    {% elif order %}
+        <!-- 多商品合并订单 -->
+        <p style="margin:5px 0;"><strong>订单编号（待创建）：</strong>系统将自动生成</p>
+        <p style="margin:5px 0;"><strong>商品列表：</strong></p>
+        <div style="max-height:200px; overflow-y:auto; margin:10px 0; padding:10px; background:#f9f9f9; border-radius:6px;">
+            {% for item in product_info %}
+                <div style="padding:5px 0; border-bottom:1px dashed #eee;">
+                    {{ item.name }} × {{ item.quantity }}
+                    <span style="float:right; color:#666;">单价：¥{{ item.price|floatformat:2 }}</span>
+                </div>
+            {% empty %}
+                {% for item_str in desc_list %}
+                    <div style="padding:5px 0; border-bottom:1px dashed #eee;">{{ item_str }}</div>
+                {% endfor %}
+            {% endfor %}
+        </div>
+        <p style="margin:5px 0;"><strong>总数量：</strong>{{ order.quantity }}件</p>
+        <p style="margin:10px 0; font-size:16px; color:#e53935;">
+            <strong>订单总价：</strong>¥{{ order.total_price|floatformat:2 }}
+        </p>
+    {% endif %}
+
+    <!-- 新增：订单提交风险提示 -->
+    <div style="margin-top:15px; padding:10px; background:#fff8e1; border-radius:6px; font-size:14px; color:#e65100;">
+        <p style="margin:0;"><i>⚠️ 提示：</i></p>
+        <ul style="margin:5px 0 0 0; padding-left:20px; line-height:1.5;">
+            <li>提交订单后将生成支付链接，15分钟内未支付将自动取消；</li>
+            <li>请确认收货地址和商品信息无误，提交后无法修改；</li>
+            <li>库存实时变动，提交时若库存不足，系统将自动调整数量。</li>
+        </ul>
+    </div>
+</div>
+
+       <!-- 3. 收货地址：优化为“选择已有地址+新增地址” -->
+<div style="margin:10px 0;">
+    <p style="margin:0 0 8px 0; font-weight:bold;">收货地址 <span style="color:red;">*</span></p>
+    {% if user_addresses %}
+        <!-- 选择已有地址 -->
+        <div style="margin-bottom:10px; border:1px solid #ddd; border-radius:6px; overflow:hidden;">
+            {% for addr in user_addresses %}
+                <label style="display:block; padding:10px; cursor:pointer; {% if addr.is_default %}background:#f8f9fa;{% endif %}">
+                    <input type="radio" name="address_id" value="{{ addr.id }}" required
+                           style="margin-right:8px;" {% if addr.is_default %}checked{% endif %}>
+                    <span>
+                        {{ addr.receiver }}（{{ addr.phone }}）| {{ addr.province }}{{ addr.city }}{{ addr.district }}{{ addr.detail_address }}
+                        {% if addr.is_default %}<span style="margin-left:10px; color:#007bff; font-size:12px;">默认地址</span>{% endif %}
+                    </span>
+                </label>
+            {% endfor %}
+        </div>
+        <!-- 新增地址入口（点击展开表单） -->
+        <div style="margin-bottom:10px;">
+            <button type="button" id="show-new-addr-btn"
+                    style="padding:6px 12px; background:#f0f0f0; color:#333; border:none; border-radius:4px; cursor:pointer; font-size:14px;">
+                + 使用新地址
+            </button>
+        </div>
+    {% endif %}
+
+    <!-- 新增地址表单（默认隐藏，点击按钮展开） -->
+    <div id="new-addr-form" style="display:{% if not user_addresses %}block{% else %}none{% endif %}; padding:10px; border:1px dashed #007bff; border-radius:6px; margin-top:10px;">
+        <input type="hidden" name="is_new_addr" value="1">
+        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
+            <input type="text" name="new_addr_receiver" placeholder="收货人姓名" required
+                   style="flex:1; min-width:150px; padding:8px; border:1px solid #ddd; border-radius:4px;">
+            <input type="tel" name="new_addr_phone" placeholder="手机号" required
+                   style="flex:1; min-width:150px; padding:8px; border:1px solid #ddd; border-radius:4px;" pattern="1[3-9]\d{9}">
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:8px;">
+            <input type="text" name="new_addr_province" placeholder="省份" required
+                   style="flex:1; min-width:100px; padding:8px; border:1px solid #ddd; border-radius:4px;">
+            <input type="text" name="new_addr_city" placeholder="城市" required
+                   style="flex:1; min-width:100px; padding:8px; border:1px solid #ddd; border-radius:4px;">
+            <input type="text" name="new_addr_district" placeholder="区/县" required
+                   style="flex:1; min-width:100px; padding:8px; border:1px solid #ddd; border-radius:4px;">
+        </div>
+        <div style="margin-bottom:8px;">
+            <input type="text" name="new_addr_detail" placeholder="详细地址（如：XX路XX号XX小区XX单元）" required
+                   style="width:100%; padding:8px; border:1px solid #ddd; border-radius:4px;">
+        </div>
+        <!-- 新增：设为默认地址选项 -->
+        <div style="margin-top:8px;">
+            <input type="checkbox" name="set_default_addr" id="set_default_addr"
+                   style="margin-right:5px;">
+            <label for="set_default_addr" style="font-size:13px; color:#666;">设为默认收货地址</label>
+        </div>
+    </div>
+</div>
+
+
+<!-- 4. 提交按钮（优化样式+加载状态） -->
+<button type="submit" id="submit-order-btn"
+        style="padding:12px 0; background:#e53935; color:white; border:none; border-radius:4px; cursor:pointer; font-size:16px; font-weight:bold;">
+    提交订单
+</button>
+</form>
+</div>
+
+<div style="text-align:center; margin-top:20px;">
+    {% if product %}
+        <a href="{% url 'product_detail' product.id %}"><button class="back">返回商品详情</button></a>
+    {% else %}
+        <a href="{% url 'cart_list' %}"><button class="back">返回购物车</button></a>
+    {% endif %}
+</div>
+
+<!-- 单商品数量变化时实时更新小计 -->
+{% if product %}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    // 1. 单商品数量更新（改用事件绑定，不用全局函数）
+    const quantityInput = document.querySelector('input[name="quantity"]');
+    const subtotalEl = document.getElementById('subtotal');
+    let price = {{ product.price|default:0 }};
+
+    if (quantityInput && subtotalEl) {
+        quantityInput.addEventListener('input', function() {
+            let quantity = parseInt(this.value) || 1;
+            const maxStock = parseInt(this.max) || 1;
+            quantity = Math.max(1, Math.min(quantity, maxStock));
+            this.value = quantity;
+            subtotalEl.textContent = (price * quantity).toFixed(2);
+        });
+    }
+
+    // 2. 地址表单切换 + 新增地址输入框禁用逻辑
+    const showAddrBtn = document.getElementById('show-new-addr-btn');
+    const newAddrForm = document.getElementById('new-addr-form');
+    const addressRadios = document.querySelectorAll('input[name="address_id"]');
+    const newAddrInputs = document.querySelectorAll('#new-addr-form input[required]');
+    const setDefaultAddr = document.getElementById('set_default_addr');
+
+    // 选择已有地址时，禁用新地址的必填输入框
+    addressRadios.forEach(radio => {
+        radio.addEventListener('change', function() {
+            if (this.checked) {
+                newAddrInputs.forEach(input => {
+                    input.disabled = true;
+                });
+                setDefaultAddr.disabled = true;
+                newAddrForm.style.display = 'none';
+            }
+        });
+    });
+
+    // 点击“使用新地址”时，启用新地址的必填输入框
+    if (showAddrBtn && newAddrForm) {
+        showAddrBtn.addEventListener('click', function() {
+            addressRadios.forEach(radio => radio.checked = false);
+            newAddrInputs.forEach(input => {
+                input.disabled = false;
+            });
+            setDefaultAddr.disabled = false;
+            newAddrForm.style.display = 'block';
+            newAddrForm.scrollIntoView({ behavior: 'smooth' });
+        });
+    }
+
+    // 3. 表单提交：添加自定义地址校验 + 保留原有逻辑
+    const orderForm = document.querySelector('form');
+    const submitBtn = document.getElementById('submit-order-btn');
+
+    console.log("表单元素：", orderForm); // 控制台查看是否为 null
+    console.log("提交按钮：", submitBtn); // 控制台查看是否为 null
+
+    if (orderForm && submitBtn) {
+        orderForm.addEventListener('submit', function(e) {
+            console.log("表单开始提交！"); // 确认事件触发
+
+            // 自定义地址校验：必须选择已有地址 或 填写新地址
+            let isAddressValid = false;
+            // 检查是否选中了已有地址
+            if (Array.from(addressRadios).some(radio => radio.checked)) {
+                isAddressValid = true;
+            }
+            // 检查新地址是否显示且填写完整
+            else if (newAddrForm.style.display === 'block') {
+                isAddressValid = Array.from(newAddrInputs).every(input => input.value.trim() !== '');
+                if (!isAddressValid) {
+                    alert('请填写完整的新地址信息！');
+                    e.preventDefault();
+                    return;
+                }
+            }
+            // 既没选已有地址也没填新地址
+            else {
+                alert('请选择或填写收货地址！');
+                e.preventDefault();
+                return;
+            }
+
+            // 二次确认（原逻辑不变）
+            const confirmSubmit = confirm('确定提交订单吗？\n- 提交后15分钟内未支付将自动取消\n- 地址和商品信息无法修改');
+            if (!confirmSubmit) {
+                e.preventDefault();
+                return;
+            }
+
+            // 加载状态（原逻辑不变）
+            submitBtn.disabled = true;
+            submitBtn.textContent = '提交中...';
+            submitBtn.style.background = '#b92c2c';
+
+            // 超时恢复（原逻辑不变）
+            setTimeout(() => {
+                if (submitBtn.disabled) {
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = '提交订单';
+                    submitBtn.style.background = '#e53935';
+                    alert('提交超时，请重试！');
+                }
+            }, 30000);
+        });
+    } else {
+        console.error("表单或提交按钮未找到，无法提交！");
+    }
+});
+</script>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,299 @@
+{% extends 'base.html' %}
+{% block title %}{% if form.instance.id %}编辑产品{% else %}新增产品{% endif %}{% endblock %}
+
+{% block content %}
+<!-- 统一页面样式，与其他表单页保持一致 -->
+<div class="container" style="max-width:600px; margin:50px auto;">
+    <h2 style="margin-bottom:30px; text-align:center; font-size:24px; color:#333;">
+        {% if form.instance.id %}编辑产品{% else %}新增产品{% endif %}
+    </h2>
+
+    <form method="post" enctype="multipart/form-data"
+          style="background:#fff; padding:30px; border-radius:10px; box-shadow:0 4px 12px rgba(0,0,0,0.08);">
+        {% csrf_token %}
+
+        <!-- 错误提示（与地址表单页统一风格） -->
+        {% if form.errors %}
+            <div style="background:#fff0f0; color:#dc3545; padding:12px 15px; border-radius:5px; margin-bottom:20px; border-left:4px solid #dc3545;">
+                <strong style="display:block; margin-bottom:5px;">请修正以下错误后提交：</strong>
+                <ul style="margin:0; padding-left:20px; line-height:1.6; font-size:14px;">
+                    {% for field in form %}
+                        {% for error in field.errors %}
+                            <li><span style="font-weight:bold;">{{ field.label }}：</span>{{ error }}</li>
+                        {% endfor %}
+                    {% endfor %}
+                </ul>
+            </div>
+        {% endif %}
+
+        <!-- 1. 商品名称（适配长度验证） -->
+        <div style="margin-bottom:20px;">
+            <label for="{{ form.name.id_for_label }}" style="display:block; margin-bottom:8px; font-weight:bold; color:#555;">
+                商品名称 {% if form.name.field.required %}<span style="color:red;">*</span>{% endif %}
+            </label>
+            {{ form.name }}
+            <style>
+                #{{ form.name.id_for_label }} {
+                    width:100%;
+                    padding:10px;
+                    border:1px solid #ddd;
+                    border-radius:5px;
+                    font-size:14px;
+                }
+                #{{ form.name.id_for_label }}:focus {
+                    outline:none;
+                    border-color:#007bff;
+                    box-shadow:0 0 0 2px rgba(0,123,255,0.25);
+                }
+            </style>
+        </div>
+
+        <!-- 2. 商品价格（适配 0.01 元最小限制） -->
+        <div style="margin-bottom:20px;">
+            <label for="{{ form.price.id_for_label }}" style="display:block; margin-bottom:8px; font-weight:bold; color:#555;">
+                商品价格（元） {% if form.price.field.required %}<span style="color:red;">*</span>{% endif %}
+            </label>
+            {{ form.price }}
+            <small style="display:block; margin-top:5px; color:#666; font-size:12px;">
+                最低 0.01 元，支持两位小数（如：99.99）
+            </small>
+            <style>
+                #{{ form.price.id_for_label }} {
+                    width:100%;
+                    padding:10px;
+                    border:1px solid #ddd;
+                    border-radius:5px;
+                    font-size:14px;
+                }
+                #{{ form.price.id_for_label }}:focus {
+                    outline:none;
+                    border-color:#007bff;
+                    box-shadow:0 0 0 2px rgba(0,123,255,0.25);
+                }
+            </style>
+        </div>
+
+        <!-- 3. 商品库存（适配库存提示） -->
+        <div style="margin-bottom:20px;">
+            <label for="{{ form.stock.id_for_label }}" style="display:block; margin-bottom:8px; font-weight:bold; color:#555;">
+                库存数量 {% if form.stock.field.required %}<span style="color:red;">*</span>{% endif %}
+            </label>
+            {{ form.stock }}
+            <small style="display:block; margin-top:5px; color:#666; font-size:12px;">
+                {{ form.stock.help_text }}（库存为0时商品将自动下架）
+            </small>
+            <style>
+                #{{ form.stock.id_for_label }} {
+                    width:100%;
+                    padding:10px;
+                    border:1px solid #ddd;
+                    border-radius:5px;
+                    font-size:14px;
+                }
+                #{{ form.stock.id_for_label }}:focus {
+                    outline:none;
+                    border-color:#007bff;
+                    box-shadow:0 0 0 2px rgba(0,123,255,0.25);
+                }
+            </style>
+        </div>
+
+        <!-- 4. 商品图片（适配大小/格式验证） -->
+        <div style="margin-bottom:20px;">
+            <label for="{{ form.image.id_for_label }}" style="display:block; margin-bottom:8px; font-weight:bold; color:#555;">
+                商品图片 {% if form.image.field.required %}<span style="color:red;">*</span>{% endif %}
+            </label>
+            {{ form.image }}
+            <small style="display:block; margin-top:5px; color:#666; font-size:12px;">
+                支持 JPG、PNG、GIF 格式，文件大小不超过 5MB
+            </small>
+            {% if form.image.errors %}
+                <div style="margin-top:5px; color:#dc3545; font-size:12px;">{{ form.image.errors.0 }}</div>
+            {% endif %}
+            <!-- 现有图片预览（编辑时显示） -->
+            {% if form.instance.id and form.instance.image %}
+                <div style="margin-top:10px;">
+                    <p style="font-size:12px; color:#666; margin-bottom:5px;">现有图片：</p>
+                    <img src="{{ form.instance.image.url }}" alt="{{ form.instance.name }}"
+                         style="width:100px; height:100px; object-fit:cover; border:1px solid #ddd; border-radius:5px;">
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- 5. 商品分类 -->
+        <div style="margin-bottom:20px;">
+            <label for="{{ form.category.id_for_label }}" style="display:block; margin-bottom:8px; font-weight:bold; color:#555;">
+                所属分类 {% if form.category.field.required %}<span style="color:red;">*</span>{% endif %}
+            </label>
+            {{ form.category }}
+            <style>
+                #{{ form.category.id_for_label }} {
+                    width:100%;
+                    padding:10px;
+                    border:1px solid #ddd;
+                    border-radius:5px;
+                    font-size:14px;
+                    appearance: none;
+                    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='%23333' viewBox='0 0 16 16'%3E%3Cpath d='M8 11l4-4H4l4 4z'/%3E%3C/svg%3E");
+                    background-repeat: no-repeat;
+                    background-position: right 10px center;
+                    background-size: 12px;
+                }
+                #{{ form.category.id_for_label }}:focus {
+                    outline:none;
+                    border-color:#007bff;
+                    box-shadow:0 0 0 2px rgba(0,123,255,0.25);
+                }
+            </style>
+        </div>
+
+        <!-- 6. 商品描述 -->
+        <div style="margin-bottom:20px;">
+            <label for="{{ form.description.id_for_label }}" style="display:block; margin-bottom:8px; font-weight:bold; color:#555;">
+                商品描述
+            </label>
+            {{ form.description }}
+            <style>
+                #{{ form.description.id_for_label }} {
+                    width:100%;
+                    padding:10px;
+                    border:1px solid #ddd;
+                    border-radius:5px;
+                    min-height:100px;
+                    resize:vertical;
+                    font-size:14px;
+                    line-height:1.5;
+                }
+                #{{ form.description.id_for_label }}:focus {
+                    outline:none;
+                    border-color:#007bff;
+                    box-shadow:0 0 0 2px rgba(0,123,255,0.25);
+                }
+            </style>
+        </div>
+
+        <!-- 7. 新增：是否上架（适配 forms.py 新增字段） -->
+        <div style="margin-bottom:20px; display:flex; align-items:center;">
+            {{ form.is_active }}
+            <label for="{{ form.is_active.id_for_label }}" style="margin-left:10px; color:#555; cursor:pointer; font-size:14px;">
+                商品是否上架
+            </label>
+            <small style="display:block; margin-left:10px; color:#666; font-size:12px;">
+                未勾选时商品将不对外展示
+            </small>
+        </div>
+
+        <!-- 提交与返回按钮（优化样式） -->
+        <div style="display:flex; gap:15px; margin-top:30px;">
+            <button type="submit" style="flex:1; padding:10px; background:#007bff; color:white; border:none; border-radius:5px; cursor:pointer; font-size:16px; transition:background 0.2s;">
+                {% if form.instance.id %}保存修改{% else %}提交新增{% endif %}
+            </button>
+            <a href="{% url 'product_list' %}"
+               style="flex:1; text-align:center; padding:10px; background:#f0f0f0; color:#333; border-radius:5px; text-decoration:none; font-size:16px; transition:background 0.2s;">
+                返回产品列表
+            </a>
+        </div>
+    </form>
+</div>
+
+<!-- 新增：提交加载状态脚本（避免重复提交 + 输入验证） -->
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const form = document.querySelector('form');
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const imageInput = document.getElementById('{{ form.image.id_for_label }}'); // 图片输入框
+    const priceInput = document.getElementById('{{ form.price.id_for_label }}'); // 价格输入框
+    const stockInput = document.getElementById('{{ form.stock.id_for_label }}'); // 库存输入框
+
+    // 1. 表单提交状态控制（避免重复提交）
+    if (form && submitBtn) {
+        form.addEventListener('submit', function(e) {
+            // 验证价格和库存（前端二次校验，减少后端请求）
+            if (!validatePriceAndStock()) {
+                e.preventDefault(); // 阻止表单提交
+                return;
+            }
+
+            // 禁用按钮并显示加载状态
+            submitBtn.disabled = true;
+            submitBtn.textContent = "处理中...";
+            submitBtn.style.background = "#0069d9"; // 加深按钮颜色，提示加载中
+        });
+    }
+
+    // 2. 图片格式与大小验证（前端预校验，提升体验）
+    if (imageInput) {
+        imageInput.addEventListener('change', function() {
+            const file = this.files[0];
+            if (!file) return;
+
+            // 验证图片格式
+            const allowedTypes = ['image/jpeg', 'image/png', 'image/gif'];
+            if (!allowedTypes.includes(file.type)) {
+                alert('请选择 JPG、PNG 或 GIF 格式的图片');
+                this.value = ""; // 清空选择
+                return;
+            }
+
+            // 验证图片大小（不超过 5MB）
+            const maxSize = 5 * 1024 * 1024; // 5MB
+            if (file.size > maxSize) {
+                alert(`图片大小超过 5MB（当前 ${(file.size / 1024 / 1024).toFixed(2)}MB），请压缩后上传`);
+                this.value = ""; // 清空选择
+                return;
+            }
+        });
+    }
+
+    // 3. 价格输入限制（仅允许数字和小数点，且最多两位小数）
+    if (priceInput) {
+        priceInput.addEventListener('input', function() {
+            // 只保留数字和一个小数点
+            this.value = this.value.replace(/[^0-9.]/g, '');
+            // 限制只能有一个小数点
+            const dotIndex = this.value.indexOf('.');
+            if (dotIndex !== -1) {
+                this.value = this.value.slice(0, dotIndex + 3); // 小数点后最多两位
+            }
+            // 禁止以 0 开头且后面直接跟非数字（如 0123）
+            if (this.value.length > 1 && this.value[0] === '0' && this.value[1] !== '.') {
+                this.value = this.value.slice(1);
+            }
+        });
+    }
+
+    // 4. 库存输入限制（仅允许非负整数）
+    if (stockInput) {
+        stockInput.addEventListener('input', function() {
+            // 只保留数字，禁止负数
+            this.value = this.value.replace(/[^0-9]/g, '');
+            // 禁止空值时显示 0（可选，提升体验）
+            if (this.value === '') {
+                this.value = '0';
+            }
+        });
+    }
+
+    // 5. 价格和库存提交前二次校验（确保符合后端规则）
+    function validatePriceAndStock() {
+        let isValid = true;
+
+        // 价格校验（不小于 0.01 元）
+        if (priceInput && (parseFloat(priceInput.value) < 0.01 || isNaN(parseFloat(priceInput.value)))) {
+            alert('商品价格不能小于 0.01 元，请重新输入');
+            priceInput.focus();
+            isValid = false;
+        }
+
+        // 库存校验（不小于 0）
+        if (isValid && stockInput && (parseInt(stockInput.value) < 0 || isNaN(parseInt(stockInput.value)))) {
+            alert('商品库存不能为负数，请重新输入');
+            stockInput.focus();
+            isValid = false;
+        }
+
+        return isValid;
+    }
+});
+</script>
+

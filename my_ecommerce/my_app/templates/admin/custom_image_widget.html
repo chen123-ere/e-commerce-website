@@ -1,0 +1,86 @@
+{% load i18n %}
+<div class="custom-image-widget" style="margin-top:10px;">
+  <!-- 当前图片预览 -->
+  {% if widget.value %}
+    <div style="margin-bottom:10px;">
+      <img src="{{ widget.value.url }}" alt="当前图片"
+           style="max-height:120px; border-radius:6px; border:1px solid #ddd;">
+    </div>
+  {% endif %}
+
+  <!-- 文件上传输入框 -->
+  <input type="file" name="{{ widget.name }}" id="id_{{ widget.name }}" accept="image/*"
+         {% include "django/forms/widgets/attrs.html" %}>
+
+  <!-- 清空图片按钮 -->
+  <button type="button" id="clear_{{ widget.name }}" style="margin-top:5px; padding:4px 8px; font-size:12px; background:#ff6666; color:white; border:none; border-radius:4px; cursor:pointer;">
+    清空图片
+  </button>
+
+  <p style="color:gray; font-size:12px; margin-top:5px;">
+    支持点击上传、<b>粘贴图片 (Ctrl+V)</b> 或 <b>拖拽上传</b>
+  </p>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const input = document.querySelector("#id_{{ widget.name }}");
+    if (!input) return;
+
+    let preview = input.closest(".custom-image-widget").querySelector("img");
+    const clearBtn = document.querySelector("#clear_{{ widget.name }}");
+
+    function showPreview(file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            if (!preview) {
+                preview = document.createElement("img");
+                preview.style = "max-height:120px; border-radius:6px; border:1px solid #ddd; display:block; margin-top:8px;";
+                input.closest(".custom-image-widget").insertBefore(preview, input.nextSibling);
+            }
+            preview.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    // 支持粘贴图片
+    document.addEventListener("paste", function(event) {
+        if (!event.clipboardData) return;
+        for (const item of event.clipboardData.items) {
+            if (item.kind === "file" && item.type.startsWith("image/")) {
+                const blob = item.getAsFile();
+                const file = new File([blob], "pasted.png", { type: blob.type });
+                const dt = new DataTransfer();
+                dt.items.add(file);
+                input.files = dt.files;
+                showPreview(file);
+            }
+        }
+    });
+
+    // 支持拖拽上传
+    input.addEventListener("dragover", e => e.preventDefault());
+    input.addEventListener("drop", function(e) {
+        e.preventDefault();
+        const file = e.dataTransfer.files[0];
+        if (file && file.type.startsWith("image/")) {
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            input.files = dt.files;
+            showPreview(file);
+        }
+    });
+
+    // 清空图片功能
+    clearBtn.addEventListener("click", function() {
+        input.value = "";          // 清空 input
+        if (preview) {
+            preview.remove();      // 移除预览
+            preview = null;
+        }
+    });
+});
+</script>
+
+
+

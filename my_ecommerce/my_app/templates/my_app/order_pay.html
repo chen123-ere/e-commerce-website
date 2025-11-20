@@ -1,0 +1,161 @@
+{% extends 'base.html' %}
+{% block title %}订单支付{% endblock %}
+
+{% block content %}
+<h1 style="text-align:center; margin-bottom:20px;">订单支付</h1>
+
+<div style="max-width:500px; margin:0 auto; border:1px solid #ddd; padding:20px; border-radius:8px; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,0.05);">
+    <p><strong>订单编号：</strong>{{ order.id }}</p>
+
+    <!-- 1. 商品信息：使用视图传递的结构化数据 -->
+    <div>
+        <p><strong>商品：</strong></p>
+        <ul style="padding-left:20px; margin:5px 0; list-style:disc;">
+            {% for item in product_info %}
+                <li>{{ item }}</li>
+            {% empty %}
+                <li>暂无商品信息</li>
+            {% endfor %}
+        </ul>
+    </div>
+
+    <!-- 2. 金额与地址信息 -->
+    <p><strong>总金额：</strong>¥{{ order.total_price|floatformat:2 }}</p>
+    <p><strong>收货地址：</strong>{{ order.address_snapshot|default:"未填写地址" }}</p>
+    <p><strong>订单状态：</strong>
+        {% if order.status == 'pending' %}
+            <span style="color:#ff9800;">待支付</span>
+            {% if order.expire_time %}
+            <span style="margin-left:10px; color:#dc3545; font-weight:bold;" id="countdown-tip">
+                （剩余 <span id="countdown">{{ order.expire_time|timeuntil:timezone.now }}</span> 支付）
+            </span>
+        {% endif %}
+        {% elif order.status == 'paid' %}
+            <span style="color:green;">已支付</span>
+        {% else %}
+            {{ order.get_status_display }}
+        {% endif %}
+    </p>
+    {% if order.status == 'pending' and order.expire_time and order.expire_time < timezone.now %}
+    <div style="margin:15px 0; padding:10px; background:#fee; border-radius:6px; border-left:4px solid #dc3545; color:#e53935; font-weight:bold;">
+        ⚠️ 订单已过期，无法继续支付！<a href="{% url 'product_list' %}" style="color:#007bff; text-decoration:underline; margin-left:10px;">重新购买</a>
+    </div>
+{% endif %}
+</div>
+
+<!-- 3. 支付按钮区域 -->
+<div style="text-align:center; margin-top:20px;">
+    {% if order.status == 'pending' and order.expire_time and order.expire_time > timezone.now %}
+        <form method="post" action="{% url 'order_pay' order.id %}" id="pay-form">
+            {% csrf_token %}
+            <button type="submit" class="buy-now" id="pay-btn"
+                    style="padding:12px 30px; font-size:16px; background:#e53935; color:white; border:none; border-radius:4px; cursor:pointer;">
+                使用支付宝支付
+            </button>
+        </form>
+    {% else %}
+        <p style="color:gray;">该订单已支付、已取消或已过期，无法支付。</p>
+    {% endif %}
+</div>
+
+<!-- 4. 支付说明 -->
+{% if order.status == 'pending' and order.expire_time and order.expire_time > timezone.now %}
+    <div style="max-width:500px; margin:15px auto; padding:10px; background:#f8f9fa; border-radius:6px; font-size:14px; color:#666; text-align:left;">
+        <p style="margin:0 0 8px 0; font-weight:bold; color:#333;">支付说明</p>
+        <ul style="margin:0; padding-left:20px; line-height:1.5;">
+            <li>点击支付后，将跳转至<strong>支付宝官方页面</strong>完成支付，全程安全加密</li>
+            <li>支持支付宝余额、银行卡、花呗等支付方式（以支付宝页面显示为准）</li>
+            <li>支付成功后将自动跳转回订单页，也可在“我的订单”中查看支付状态</li>
+            <li>若跳转失败，可刷新页面重试，或联系客服协助处理</li>
+        </ul>
+    </div>
+{% endif %}
+
+<!-- 5. 底部导航 -->
+<div style="text-align:center; margin-top:20px;">
+    <a href="{% url 'order_detail' order.id %}"><button class="btn-secondary">返回订单详情</button></a>
+    <a href="{% url 'order_history' %}" style="margin-left:10px;"><button class="btn-secondary">返回订单历史</button></a>
+</div>
+
+{% block extra_js %}
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const countdownEl = document.getElementById("countdown");
+    const countdownTipEl = document.getElementById("countdown-tip");
+    if (!countdownEl || !countdownTipEl) return;
+
+    // 获取订单过期时间（从后端传递的order.expire_time转换为时间戳）
+    const expireTimeStr = "{{ order.expire_time|date:'Y-m-d H:i:s' }}";
+    const expireTime = new Date(expireTimeStr).getTime();
+    const now = new Date().getTime();
+
+    // 计算剩余时间（毫秒）
+    let remainingTime = expireTime - now;
+    if (remainingTime <= 0) {
+        // 已过期，更新提示
+        countdownTipEl.innerHTML = "（订单已过期）";
+        countdownTipEl.style.color = "#dc3545";
+        // 禁用支付按钮
+        const payBtn = document.querySelector(".buy-now");
+        if (payBtn) {
+            payBtn.disabled = true;
+            payBtn.style.background = "#ccc";
+            payBtn.style.cursor = "not-allowed";
+            payBtn.textContent = "订单已过期";
+        }
+        return;
+    }
+
+    // 每秒更新倒计时
+    const timer = setInterval(() => {
+        remainingTime -= 1000;
+        if (remainingTime <= 0) {
+            clearInterval(timer);
+            // 过期后刷新页面，更新订单状态
+            window.location.reload();
+            return;
+        }
+
+        // 转换为“时:分:秒”
+        const hours = Math.floor(remainingTime / (1000 * 60 * 60));
+        const minutes = Math.floor((remainingTime % (1000 * 60 * 60)) / (1000 * 60));
+        const seconds = Math.floor((remainingTime % (1000 * 60)) / 1000);
+
+        // 补零（如“1分2秒”→“01:02”）
+        const formatTime = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        countdownEl.textContent = formatTime;
+
+        // 剩余10分钟内，倒计时标红提醒
+        if (remainingTime < 10 * 60 * 1000) {
+            countdownEl.style.color = "#dc3545";
+        }
+    }, 1000);
+
+    // 支付按钮加载状态
+    const payForm = document.getElementById("pay-form");
+    const payBtn = document.getElementById("pay-btn");
+    if (payForm && payBtn) {
+        payForm.addEventListener("submit", function(e) {
+            // 禁用按钮并显示加载状态
+            payBtn.disabled = true;
+            payBtn.textContent = "跳转支付中...";
+            payBtn.style.background = "#ccc";
+
+            // 30秒后若未跳转，恢复按钮（防止卡死）
+            setTimeout(() => {
+                if (payBtn.disabled) {
+                    payBtn.disabled = false;
+                    payBtn.textContent = "使用支付宝支付";
+                    payBtn.style.background = "#e53935";
+                    alert("支付请求超时，请重试！");
+                }
+            }, 30000);
+        });
+    }
+
+});
+</script>
+{% endblock %}
+{% endblock %}
+
+

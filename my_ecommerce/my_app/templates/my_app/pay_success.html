@@ -1,0 +1,174 @@
+{% extends 'base.html' %}
+{% block title %}支付成功{% endblock %}
+
+{% block content %}
+<style>
+@media (max-width: 768px) {
+    /* 表格适配：移动端横向滚动 */
+    .table-container {
+        overflow-x: auto;
+        margin:20px 0;
+    }
+    /* 按钮适配：移动端全屏宽度 */
+    .mobile-btn {
+        width: 100%;
+        margin:5px 0 !important;
+    }
+    /* 进度条适配：移动端压缩间距 */
+    .progress-node p {
+        font-size:12px !important;
+    }
+}
+</style>
+
+{% if success %}
+<div style="width:100%; text-align:center; margin:50px 0; padding:0; border:none;">
+    <!-- 图标容器：强制居中 -->
+    <div style="display:block; margin:0 auto 20px;  /* 关键：margin:0 auto 实现水平居中 */
+                width:100px; height:100px; border-radius:50%;
+                background:#28a745; color:white;
+                display:flex; align-items:center; justify-content:center;
+                font-size:24px;">
+        ✅
+    </div>
+    <h1 style="color:#28a745; margin-bottom:10px;">支付成功！</h1>
+    <p>感谢您的购买，订单已确认</p>
+</div>
+
+<div style="max-width:800px; margin:0 auto; border:1px solid #eee; border-radius:8px; padding:20px; background:#f9f9f9;">
+    <p><strong>订单编号：</strong>{{ order.id }}</p>
+    <p><strong>支付宝交易号：</strong>{{ trade_no }}</p>
+    <p><strong>支付时间：</strong>{{ order.paid_at|date:"Y-m-d H:i:s" }}</p>
+    <p><strong>收货地址：</strong>{{ order.address_snapshot|default:"未填写" }}</p>
+    <!-- 新增：物流信息 -->
+    <p><strong>物流状态：</strong>
+        {% if order.logistics_no %}
+            <span style="color:#007bff;">已发货</span> |
+            物流单号：<a href="https://www.kuaidi100.com/chaxun?nu={{ order.logistics_no }}" target="_blank" style="color:#007bff; text-decoration:underline;">
+                {{ order.logistics_no }}（点击查询）
+            </a>
+        {% else %}
+            <span style="color:#ff9800;">待发货</span>（1-3个工作日内安排发货，可在订单详情页查看进度）
+        {% endif %}
+    </p>
+    <!-- 新增：订单进度条 -->
+    <div style="margin:15px 0; padding:10px 0;">
+        <p style="margin:0 0 8px 0; font-weight:bold;">订单进度</p>
+        <div style="display:flex; align-items:center; justify-between; position:relative;">
+            <!-- 进度线 -->
+            <div style="position:absolute; top:10px; left:0; right:0; height:2px; background:#e0e0e0; z-index:1;"></div>
+            <!-- 进度节点：支付完成（已激活） -->
+            <div style="display:flex; flex-direction:column; align-items:center; position:relative; z-index:2;">
+                <div style="width:22px; height:22px; border-radius:50%; background:#28a745; color:white; display:flex; align-items:center; justify-content:center; font-size:12px;">1</div>
+                <p style="margin:5px 0 0 0; font-size:14px; color:#28a745; font-weight:bold;">支付完成</p>
+                <p style="margin:0; font-size:12px; color:#666;">{{ order.paid_at|date:"m-d H:i" }}</p>
+            </div>
+            <!-- 进度节点：待发货（未激活/激活中） -->
+            <div style="display:flex; flex-direction:column; align-items:center; position:relative; z-index:2;">
+                <div style="width:22px; height:22px; border-radius:50%; background:{% if order.logistics_no %}#28a745{% else %}#e0e0e0{% endif %}; color:white; display:flex; align-items:center; justify-content:center; font-size:12px;">2</div>
+                <p style="margin:5px 0 0 0; font-size:14px; color:{% if order.logistics_no %}#28a745{% else %}#666{% endif %};">
+                    {% if order.logistics_no %}已发货{% else %}待发货{% endif %}
+                </p>
+                <p style="margin:0; font-size:12px; color:#666;">
+                    {% if order.logistics_no %}{{ order.updated_at|date:"m-d H:i" }}{% else %}待更新{% endif %}
+                </p>
+            </div>
+            <!-- 进度节点：待收货（未激活） -->
+            <div style="display:flex; flex-direction:column; align-items:center; position:relative; z-index:2;">
+                <div style="width:22px; height:22px; border-radius:50%; background:#e0e0e0; color:white; display:flex; align-items:center; justify-content:center; font-size:12px;">3</div>
+                <p style="margin:5px 0 0 0; font-size:14px; color:#666;">待收货</p>
+                <p style="margin:0; font-size:12px; color:#666;">待更新</p>
+            </div>
+        </div>
+    </div>
+    <p><strong>订单状态：</strong><span style="color:#28a745; font-weight:bold;">已支付</span></p>
+
+    <!-- 商品明细表格（一行一个商品） -->
+    <div class="table-container">
+        <table style="width:100%; border-collapse:collapse;">
+        <thead>
+            <tr style="background:#e9ecef;">
+                <th style="padding:12px; border:1px solid #ddd; text-align:left;">商品</th>
+                <th style="padding:12px; border:1px solid #ddd; text-align:center;">单价</th>
+                <th style="padding:12px; border:1px solid #ddd; text-align:center;">数量</th>
+                <th style="padding:12px; border:1px solid #ddd; text-align:center;">小计</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in order_summary %}
+            <tr style="background:white;">
+                <td style="padding:12px; border:1px solid #ddd;">{{ item.name }}</td>
+                <td style="padding:12px; border:1px solid #ddd; text-align:center;">
+                    {% if item.price != "-" %}¥{{ item.price|floatformat:2 }}{% else %}{{ item.price }}{% endif %}
+                </td>
+                <td style="padding:12px; border:1px solid #ddd; text-align:center;">{{ item.quantity }}</td>
+                <td style="padding:12px; border:1px solid #ddd; text-align:center;">
+                    {% if item.subtotal != "-" %}¥{{ item.subtotal|floatformat:2 }}{% else %}{{ item.subtotal }}{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    </div>
+
+        <p style="text-align:right; font-size:18px; font-weight:bold;">
+        实付金额：<span style="color:#28a745;">¥{{ total_price|floatformat:2 }}</span>
+    </p>
+
+    <!-- 新增：售后引导 -->
+    <div style="margin-top:20px; padding:15px; background:#f0fff4; border-left:4px solid #28a745; border-radius:4px;">
+        <p style="margin:0 0 8px 0; font-weight:bold; color:#22863a;">售后与服务提示</p>
+        <ul style="margin:0; padding-left:20px; line-height:1.6; font-size:14px; color:#2d3748;">
+            <li>若需申请退款，请在收货后7天内，前往「订单详情页」点击「申请退款」；</li>
+            <li>收货时请核对商品数量与完好度，如有问题可联系客服（电话：XXX-XXXXXXX）；</li>
+            <li>订单发货后，物流信息将实时更新，可在「订单详情页」或物流查询链接中查看。</li>
+        </ul>
+    </div>
+
+    <!-- 新增：常见问题 -->
+    <div style="margin-top:15px; font-size:14px;">
+        <p style="margin:0 0 8px 0; font-weight:bold; color:#333;">常见问题</p>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+            <div>
+                <p style="margin:0; font-weight:bold; color:#666;">Q：支付成功后多久发货？</p>
+                <p style="margin:0 0 0 10px; color:#666;">A：1-3个工作日内安排发货，偏远地区可能延迟1-2天。</p>
+            </div>
+            <div>
+                <p style="margin:0; font-weight:bold; color:#666;">Q：如何修改收货地址？</p>
+                <p style="margin:0 0 0 10px; color:#666;">A：订单支付后地址无法修改，如需变更请联系客服。</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 修改：按钮添加移动端全屏样式 -->
+<div style="text-align:center; margin:30px 0; padding:0 15px;">
+    <div style="display:flex; flex-direction:column; gap:10px;">
+        <a href="{% url 'order_detail' order.id %}" class="mobile-btn">
+            <button style="padding:10px 20px; background:#007bff; color:white; border:none; border-radius:4px; cursor:pointer; width:100%;">
+                查看订单详情
+            </button>
+        </a>
+        <a href="{% url 'order_history' %}" class="mobile-btn">
+            <button style="padding:10px 20px; background:#6c757d; color:white; border:none; border-radius:4px; cursor:pointer; width:100%;">
+                查看所有订单
+            </button>
+        </a>
+        <a href="{% url 'product_list' %}" class="mobile-btn">
+            <button style="padding:10px 20px; background:#28a745; color:white; border:none; border-radius:4px; cursor:pointer; width:100%;">
+                继续购物
+            </button>
+        </a>
+    </div>
+</div>
+{% else %}
+<!-- 支付失败页面（保持不变） -->
+<div style="text-align:center; margin:50px 0;">
+    <p style="color:red; font-size:20px;">{{ message }}</p>
+    <a href="{% url 'order_detail' order.id %}">返回订单详情</a>
+</div>
+{% endif %}
+{% endblock %}
+
+
+

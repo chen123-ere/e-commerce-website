@@ -1,0 +1,238 @@
+{% extends 'base.html' %}
+{% block title %}订单详情{% endblock %}
+
+{% block content %}
+<h1 style="text-align:center; margin-bottom:20px;">订单详情</h1>
+
+<div style="max-width:700px; margin:0 auto; border:1px solid #ddd; padding:20px; border-radius:10px; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,0.05);">
+    <!-- 模块1：订单基本信息 -->
+    <div style="margin-bottom:20px; padding-bottom:15px; border-bottom:1px solid #f0f0f0;">
+        <h3 style="margin:0 0 10px 0; font-size:16px; color:#333;">订单信息</h3>
+        <p style="margin:5px 0;"><strong>订单编号：</strong>{{ order.id }}</p>
+        <p style="margin:5px 0;"><strong>创建时间：</strong>{{ order.created_at|date:"Y-m-d H:i:s" }}</p>
+        {% if order.paid_at %}
+            <p style="margin:5px 0;"><strong>支付时间：</strong>{{ order.paid_at|date:"Y-m-d H:i:s" }}</p>
+        {% endif %}
+        {% if order.refunded_at %}
+            <p style="margin:5px 0;"><strong>退款时间：</strong>{{ order.refunded_at|date:"Y-m-d H:i:s" }}</p>
+        {% endif %}
+    </div>
+
+    <!-- 模块2：收货地址 -->
+    <div style="margin-bottom:20px; padding-bottom:15px; border-bottom:1px solid #f0f0f0;">
+        <h3 style="margin:0 0 10px 0; font-size:16px; color:#333;">收货信息</h3>
+        <p style="margin:5px 0; padding:10px; background:#f9f9f9; border-radius:6px; {% if not order.address_snapshot %}color:#999;{% endif %}">
+            {{ order.address_snapshot|default:"未填写收货地址（订单未支付）" }}
+        </p>
+    </div>
+
+    <!-- 模块3：商品明细 -->
+<div style="margin-bottom:20px; padding-bottom:15px; border-bottom:1px solid #f0f0f0;">
+    <h3 style="margin:0 0 10px 0; font-size:16px; color:#333;">商品明细</h3>
+    <div style="border:1px solid #f0f0f0; border-radius:6px; overflow:hidden;">
+        <!-- 统一表头 -->
+        <div style="display:flex; padding:10px; border-bottom:1px solid #f0f0f0; background:#f9f9f9; font-weight:bold;">
+            <div style="flex:3;">商品名称</div>
+            <div style="flex:1; text-align:center;">单价</div>
+            <div style="flex:1; text-align:center;">数量</div>
+            <div style="flex:1; text-align:center;">小计</div>  <!-- 新增小计列 -->
+        </div>
+        <!-- 循环 product_info 列表 -->
+        {% for item in product_info %}
+            <div style="display:flex; padding:10px; align-items:center; border-bottom:1px solid #f0f0f0;">
+                <div style="flex:3;">{{ item.name }}</div>
+                <div style="flex:1; text-align:center;">
+                    {% if item.price != "-" %}¥{{ item.price|floatformat:2 }}{% else %}{{ item.price }}{% endif %}
+                </div>
+                <div style="flex:1; text-align:center;">×{{ item.quantity }}</div>
+                <div style="flex:1; text-align:center; color:#e53935;">  <!-- 小计列 -->
+                    {% if item.subtotal != "-" %}¥{{ item.subtotal|floatformat:2 }}{% else %}{{ item.subtotal }}{% endif %}
+                </div>
+            </div>
+        {% empty %}
+            <!-- 无商品时的提示 -->
+            <div style="padding:15px; text-align:center; color:#999;">
+                暂无商品信息
+            </div>
+        {% endfor %}
+    </div>
+</div>
+
+    <!-- 模块4：金额与状态 -->
+    <div style="margin-bottom:10px;">
+        <h3 style="margin:0 0 10px 0; font-size:16px; color:#333;">金额与状态</h3>
+        <p style="margin:8px 0; font-size:16px;">
+            <strong>总金额：</strong>
+            <span style="color:#e53935; font-size:18px;">¥{{ order.total_price|floatformat:2 }}</span>
+        </p>
+        <p style="margin:8px 0;">
+            <strong>订单状态：</strong>
+            {% if order.status == 'paid' %}
+                <span style="color:#28a745; font-weight:bold;">已支付 ✅</span>
+                {% if order.logistics_no %}
+                    <span style="margin-left:15px; color:#007bff;">
+                        | 已发货（物流单号：<a href="https://www.kuaidi100.com/chaxun?nu={{ order.logistics_no }}" target="_blank" style="text-decoration:underline;">{{ order.logistics_no }}</a>）
+                    </span>
+                {% else %}
+                    <span style="margin-left:15px; color:#ff9800;">| 待发货（1-3个工作日内处理）</span>
+                {% endif %}
+            {% elif order.status == 'pending' %}
+                <span style="color:#ff9800; font-weight:bold;">待支付 ⏳</span>
+            {% elif order.status == 'expired' %}
+                <span style="color:#e53935; font-weight:bold;">已过期 ❌</span>
+            {% elif order.status == 'cancelled' %}
+                <span style="color:#6c757d; background:#f0f0f0; padding:3px 8px; border-radius:5px; font-weight:bold;">已取消 📴</span>
+            {% elif order.status == 'refunded' %}
+                <span style="color:#17a2b8; font-weight:bold;">已退款 💸</span>
+            {% else %}
+                <span style="color:#888;">{{ order.get_status_display }}</span>
+            {% endif %}
+        </p>
+
+        <!-- 发货操作表单（仅已支付且未发货时显示） -->
+        {% if request.user.is_admin and order.status == 'paid' and not order.logistics_no %}
+            <div style="margin:15px 0; padding:15px; border:1px dashed #007bff; border-radius:6px; background:#f8f9fa;">
+                <h4 style="margin:0 0 10px 0; font-size:15px; color:#007bff;">商家发货操作</h4>
+                <form method="post" action="{% url 'order_ship' order.id %}" onsubmit="return confirm('确定提交物流单号吗？提交后无法修改！');">
+                    {% csrf_token %}
+                    <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
+                        <label style="font-weight:bold; color:#333;">物流单号：</label>
+                        <input type="text" name="logistics_no" required
+                               style="flex:1; min-width:200px; padding:8px; border:1px solid #ddd; border-radius:4px;"
+                               placeholder="请输入快递单号（如SF1234567890）">
+                        <button type="submit" style="padding:8px 16px; background:#007bff; color:white; border:none; border-radius:4px; cursor:pointer;">
+                            确认发货
+                        </button>
+                    </div>
+                    <p style="margin:8px 0 0 0; font-size:13px; color:#666;">
+                        提示：填写后将自动更新订单物流状态，用户可查看物流进度
+                    </p>
+                </form>
+            </div>
+        {% endif %}
+
+        <!-- 状态说明 -->
+        <div style="margin-top:15px; padding:10px; background:#f8f9fa; border-radius:6px; font-size:13px;">
+            <p style="margin:0 0 5px 0; font-weight:bold; color:#333;">状态说明</p>
+            <ul style="margin:0; padding-left:20px; line-height:1.6;">
+                {% if order.status == 'pending' %}
+                    <li>待支付：订单已创建，等待用户完成支付（超时未支付将自动取消）</li>
+                    <li>可在支付页选择支付宝完成支付，支付后状态将自动更新</li>
+                {% elif order.status == 'paid' %}
+                    <li>已支付：支付成功，商家将在1-3个工作日内安排发货</li>
+                    <li>支持收货后7天内申请退款（需商品未使用且包装完好）</li>
+                {% elif order.status == 'expired' %}
+                    <li>已过期：超过支付时间未完成支付，订单自动取消</li>
+                    <li>可点击“重新购买”按钮，重新下单该商品</li>
+                {% elif order.status == 'cancelled' %}
+                    <li>已取消：用户主动取消订单或系统自动取消</li>
+                    <li>取消后不影响再次购买，可点击“重新购买”按钮下单</li>
+                {% elif order.status == 'refunded' %}
+                    <li>已退款：退款申请审核通过，款项将按原支付路径退回</li>
+                    <li>退款到账时间以支付平台为准（通常1-7个工作日）</li>
+                {% endif %}
+            </ul>
+        </div>
+
+        <!-- 支付倒计时 -->
+        {% if order.status == 'pending' and remaining_seconds > 0 %}
+            <div style="margin:10px 0; padding:10px; background:#fff8f0; border-left:4px solid #ff9800; border-radius:4px;">
+                <p style="margin:0; font-weight:bold; color:#e65100;">
+                    剩余支付时间：<span id="countdown" data-seconds="{{ remaining_seconds }}"></span>
+                </p>
+                <p style="margin:5px 0 0 0; font-size:13px; color:#f57c00;">
+                    超时未支付，订单将自动取消
+                </p>
+            </div>
+        {% elif is_expired %}
+            <p style="margin:8px 0; color:#e53935;">
+                <strong>剩余支付时间：</strong>已过期
+            </p>
+        {% endif %}
+    </div>
+</div>
+
+<!-- 操作按钮区域 -->
+<div style="text-align:center; margin:20px auto; max-width:700px; display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+    {% if order.status == 'pending' %}
+        {% if remaining_seconds > 0 %}
+            <!-- 待支付且未过期：显示支付按钮 -->
+            <a href="{% url 'order_pay' order.id %}">
+                <button id="pay-btn" style="padding:10px 25px; background:#e53935; color:white; border:none; border-radius:4px; cursor:pointer; font-size:15px;">
+                    立即支付
+                </button>
+            </a>
+            <!-- 取消订单按钮 -->
+            <form method="post" action="{% url 'cancel_order' order.id %}" onsubmit="return confirm('确定要取消订单吗？取消后需重新下单。');" style="display:inline;">
+                {% csrf_token %}
+                <button type="submit" style="padding:10px 20px; background:#6c757d; color:white; border:none; border-radius:4px; cursor:pointer;">
+                    取消订单
+                </button>
+            </form>
+        {% else %}
+            <!-- 待支付但已过期：显示重新购买 -->
+            <a href="{% url 'product_list' %}">
+                <button style="padding:10px 25px; background:#007bff; color:white; border:none; border-radius:4px; cursor:pointer;">
+                    重新购买
+                </button>
+            </a>
+        {% endif %}
+    {% elif order.status == 'paid' %}
+        <!-- 已支付：显示申请退款（带提示） -->
+        <div style="width:100%; margin-bottom:10px; font-size:13px; color:#666;">
+            申请退款后，将在1-3个工作日内审核处理
+        </div>
+        <a href="{% url 'order_refund_confirm' order.id %}">
+            <button style="padding:10px 25px; background:#17a2b8; color:white; border:none; border-radius:4px; cursor:pointer;">
+                申请退款
+            </button>
+        </a>
+    {% elif order.status == 'expired' or order.status == 'cancelled' %}
+        <!-- 已过期/已取消：显示重新购买 -->
+        <a href="{% url 'product_list' %}">
+            <button style="padding:10px 25px; background:#007bff; color:white; border:none; border-radius:4px; cursor:pointer;">
+                重新购买
+            </button>
+        </a>
+    {% elif order.status == 'refunded' %}
+        <!-- 已退款：显示再次购买 -->
+        <a href="{% url 'product_list' %}">
+            <button style="padding:10px 25px; background:#007bff; color:white; border:none; border-radius:4px; cursor:pointer;">
+                再次购买
+            </button>
+        </a>
+    {% endif %}
+    <!-- 通用：返回订单列表 -->
+    <a href="{% url 'order_history' %}">
+        <button style="padding:10px 20px; background:#f0f0f0; color:#333; border:none; border-radius:4px; cursor:pointer;">
+            返回订单列表
+        </button>
+    </a>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    const countdownEl = document.getElementById("countdown");
+    if (countdownEl) {
+        let remaining = parseInt(countdownEl.dataset.seconds);
+        const updateCountdown = () => {
+            if (remaining <= 0) {
+                countdownEl.innerHTML = "<span style='color:red;'>已过期</span>";
+                return;
+            }
+            let m = Math.floor(remaining / 60);
+            let s = remaining % 60;
+            countdownEl.textContent = `${m}分${s}秒`;
+            remaining--;
+            setTimeout(updateCountdown, 1000);
+        };
+        updateCountdown();
+    }
+});
+</script>
+{% endblock %}
+
+
+
+
+

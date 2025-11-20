@@ -1,0 +1,197 @@
+{% extends 'base.html' %}
+{% block title %}购物车{% endblock %}
+
+{% block content %}
+<h1 style="text-align:center; margin:20px 0;">我的购物车</h1>
+
+{% if cart_items %}
+<!-- 购物车表格：优化响应式和样式 -->
+<div style="max-width:1000px; margin:0 auto; overflow-x:auto;">
+    <table style="width:100%; border-collapse:collapse; text-align:center; background:white; box-shadow:0 2px 6px rgba(0,0,0,0.05);">
+        <thead>
+    <tr style="background:#f8f9fa;">
+        <th style="padding:12px; border-bottom:1px solid #eee; width:5%;">
+            <input type="checkbox" id="select-all" style="cursor:pointer;"> <!-- 全选框 -->
+        </th>
+        <th style="padding:12px; border-bottom:1px solid #eee; text-align:left; width:35%;">商品</th>
+        <th style="padding:12px; border-bottom:1px solid #eee; width:15%;">单价</th>
+        <th style="padding:12px; border-bottom:1px solid #eee; width:20%;">数量</th>
+        <th style="padding:12px; border-bottom:1px solid #eee; width:15%;">小计</th>
+        <th style="padding:12px; border-bottom:1px solid #eee; width:10%;">操作</th>
+    </tr>
+</thead>
+        <tbody>
+            {% for item in cart_items %}
+            <tr style="height:80px; border-bottom:1px solid #f0f0f0;" data-item-id="{{ item.id }}">
+    <!-- 选中复选框 -->
+    <td style="padding:10px;">
+        {% if item.product.stock > 0 %}
+        <input type="checkbox" class="item-select" value="{{ item.id }}"
+               style="width:16px; height:16px; cursor:pointer;" checked>
+        {% else %}
+        <input type="checkbox" disabled style="width:16px; height:16px; opacity:0.5; cursor:not-allowed;">
+        {% endif %}
+    </td>
+                <td style="padding:10px; text-align:left;">
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        {% if item.product.image %}
+                            <img src="{{ item.product.image.url }}" alt="{{ item.product.name }}"
+                                 style="width:60px; height:60px; object-fit:cover; border-radius:4px;">
+                        {% else %}
+                            <div style="width:60px; height:60px; background:#f5f5f5; display:flex; align-items:center; justify-content:center; border-radius:4px;">
+                                无图
+                            </div>
+                        {% endif %}
+                        <a href="{% url 'product_detail' item.product.id %}" style="text-decoration:none; color:#333;">
+                            {{ item.product.name }}
+                        </a>
+                    </div>
+                </td>
+
+                <!-- 单价 -->
+                <td style="padding:10px;">
+                    <span style="color:#e53935; font-weight:bold;">¥{{ item.product.price|floatformat:2 }}</span>
+                </td>
+
+                <!-- 数量调整：改用同步表单提交 -->
+                <td style="padding:10px;">
+                    {% if item.product.stock > 0 %}
+                    <form method="post" action="{% url 'update_cart_quantity' cart_item_id=item.id %}"
+                          class="quantity-form" style="display:flex; align-items:center; justify-content:center; gap:5px;">
+                        {% csrf_token %}
+                        <button type="submit" name="action" value="decrease" class="qty-btn decrease-btn"
+                                style="width:28px; height:28px; border:1px solid #ddd; background:white; cursor:pointer; border-radius:4px 0 0 4px;">
+                            −
+                        </button>
+                        <input type="number" name="quantity" value="{{ item.quantity }}"
+                               min="1" max="{{ item.product.stock }}" class="qty-input"
+                               style="width:50px; height:28px; border-top:1px solid #ddd; border-bottom:1px solid #ddd; border-left:none; border-right:none; text-align:center; outline:none;">
+                        <button type="submit" name="action" value="increase" class="qty-btn increase-btn"
+                                style="width:28px; height:28px; border:1px solid #ddd; background:white; cursor:pointer; border-radius:0 4px 4px 0;">
+                            ＋
+                        </button>
+                    </form>
+                    <div style="margin-top:5px; font-size:12px; color:#666;">
+                        库存：{{ item.product.stock }}件
+                    </div>
+                    {% else %}
+                    <div style="color:red; font-size:14px;">已售罄</div>
+                    {% endif %}
+                </td>
+
+                <!-- 小计 -->
+                <td style="padding:10px; font-weight:bold;">
+                    ¥{{ item.total_price|floatformat:2 }}
+                </td>
+
+                <!-- 操作：删除按钮 -->
+                <td style="padding:10px;">
+                    <form method="post" action="{% url 'delete_cart_item' cart_item_id=item.id %}"
+                          onsubmit="return confirm('确定要从购物车中删除该商品吗？');">
+                        {% csrf_token %}
+                        <button type="submit"
+                                style="border:none; background:transparent; color:#dc3545; cursor:pointer; text-decoration:underline; font-size:14px;">
+                            删除
+                        </button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<!-- 结算区域 -->
+<div style="max-width:1000px; margin:20px auto; display:flex; justify-content:space-between; align-items:center; padding:15px; background:#f8f9fa; border-radius:8px;">
+    <div>
+        <p style="margin:0 0 5px 0; font-size:16px;">
+            <strong>商品总数：</strong><span id="total-quantity">{{ total_quantity }}</span> 件
+        </p>
+        <p style="margin:0; font-size:18px;">
+            <strong>合计：</strong>
+            <span style="color:#e53935; font-size:22px;">¥<span id="total-price">{{ total_price|floatformat:2 }}</span></span>
+        </p>
+    </div>
+    <div style="display:flex; gap:15px;">
+        <a href="{% url 'product_list' %}">
+            <button style="padding:10px 20px; background:#6c757d; color:white; border:none; border-radius:4px; cursor:pointer;">
+                继续购物
+            </button>
+        </a>
+        <form id="checkout-form" action="{% url 'cart_checkout' %}" method="post" style="display:inline;">
+            {% csrf_token %}
+            <input type="hidden" name="selected_item_ids" id="selected-item-ids" value="">
+            <button type="submit" id="checkout-btn"
+                    style="padding:10px 30px; background:#e53935; color:white; border:none; border-radius:4px; cursor:pointer; font-size:16px; font-weight:bold;">
+                去结算
+            </button>
+        </form>
+    </div>
+</div>
+
+<!-- 批量操作：清空购物车 -->
+<div style="max-width:1000px; margin:0 auto; text-align:right;">
+    <form method="post" action="{% url 'clear_cart' %}" onsubmit="return confirm('确定要清空购物车吗？所有商品将被删除。');">
+        {% csrf_token %}
+        <button type="submit" style="border:none; background:transparent; color:#6c757d; cursor:pointer; text-decoration:underline;">
+            清空购物车
+        </button>
+    </form>
+</div>
+
+{% else %}
+<!-- 空购物车 -->
+<div style="max-width:600px; margin:50px auto; text-align:center; padding:30px; background:#f9f9fa; border-radius:10px;">
+    <div style="font-size:60px; margin-bottom:20px;">🛒</div>
+    <h3 style="margin:0 0 15px 0; color:#333;">购物车还是空的</h3>
+    <p style="margin:0 0 20px 0; color:#666;">快去挑选心仪的商品吧～</p>
+    <a href="{% url 'product_list' %}">
+        <button style="padding:10px 20px; background:#007bff; color:white; border:none; border-radius:4px; cursor:pointer; font-size:16px;">
+            去逛逛商品
+        </button>
+    </a>
+</div>
+{% endif %}
+
+<!-- 仅保留全选和结算相关JS，删除AJAX逻辑 -->
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    // 全选/取消全选
+    document.getElementById("select-all").addEventListener("change", function() {
+        const isChecked = this.checked;
+        document.querySelectorAll(".item-select:enabled").forEach(checkbox => {
+            checkbox.checked = isChecked;
+        });
+        updateCheckoutStatus();
+    });
+
+    // 单个商品选中状态变化
+    document.querySelectorAll(".item-select").forEach(checkbox => {
+        checkbox.addEventListener("change", updateCheckoutStatus);
+    });
+
+    // 更新结算按钮状态和选中商品ID
+    function updateCheckoutStatus() {
+        const selectedCheckboxes = document.querySelectorAll(".item-select:checked");
+        const selectedIds = Array.from(selectedCheckboxes).map(cb => cb.value);
+        const checkoutBtn = document.getElementById("checkout-btn");
+        const selectedIdsInput = document.getElementById("selected-item-ids");
+
+        selectedIdsInput.value = selectedIds.join(",");
+
+        if (selectedIds.length === 0) {
+            checkoutBtn.disabled = true;
+            checkoutBtn.style.background = "#ccc";
+            checkoutBtn.style.cursor = "not-allowed";
+        } else {
+            checkoutBtn.disabled = false;
+            checkoutBtn.style.background = "#e53935";
+            checkoutBtn.style.cursor = "pointer";
+        }
+    }
+
+    // 初始化结算状态
+    updateCheckoutStatus();
+});
+</script>
+{% endblock %}

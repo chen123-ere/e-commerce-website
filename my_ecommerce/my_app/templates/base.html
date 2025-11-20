@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}我的商城{% endblock %}</title>
+
+    <!-- ✅ 全局样式 -->
+    <style>
+        body {
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+            margin: 0;
+            background-color: #f9f9f9;
+            color: #333;
+        }
+
+        header {
+            background-color: #343a40;
+            color: white;
+            padding: 15px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 22px;
+        }
+
+        nav a, nav form button {
+            color: white;
+            text-decoration: none;
+            margin: 0 10px;
+            font-size: 15px;
+        }
+
+        nav form button {
+            background: none;
+            border: none;
+            cursor: pointer;
+            padding: 0;
+            font: inherit;
+        }
+
+        nav a:hover, nav form button:hover {
+            text-decoration: underline;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: 30px auto;
+            background: white;
+            border-radius: 8px;
+            padding: 20px 30px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+        }
+
+        footer {
+            text-align: center;
+            padding: 20px;
+            font-size: 13px;
+            color: #888;
+            border-top: 1px solid #eee;
+            background-color: #fafafa;
+            margin-top: 30px;
+        }
+
+        button {
+            cursor: pointer;
+            border-radius: 5px;
+            font-size: 14px;
+            padding: 6px 12px;
+            border: none;
+            transition: 0.2s;
+        }
+
+        button.add-cart { background-color: #007bff; color:white; }
+        button.add-cart:hover { background-color: #0069d9; }
+
+        button.buy-now { background-color: #28a745; color:white; }
+        button.buy-now:hover { background-color: #218838; }
+
+        button.cancel, button.delete { background-color: #dc3545; color:white; }
+        button.cancel:hover, button.delete:hover { background-color: #c82333; }
+
+        button.view, button.back { background-color: #17a2b8; color:white; }
+        button.view:hover, button.back:hover { background-color: #138496; }
+
+        /* 消息提示 */
+        #messages { margin-bottom: 15px; }
+        .message-box {
+            padding: 10px 15px;
+            border-radius: 5px;
+            margin-bottom: 8px;
+            color: #fff;
+            font-size: 14px;
+            animation: fadeIn 0.3s ease-in;
+        }
+        .message-success { background-color: #28a745; }
+        .message-error { background-color: #dc3545; }
+        .message-warning { background-color: #ffc107; color:#212529; }
+        .message-info { background-color: #17a2b8; }
+
+        @keyframes fadeIn {
+            from { opacity:0; transform: translateY(-10px);}
+            to { opacity:1; transform: translateY(0);}
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            header { flex-direction: column; text-align:center; }
+            nav { margin-top: 10px; }
+            .product-card { width: 100% !important; }
+            .container { margin: 15px; padding: 15px; }
+        }
+    </style>
+
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <header>
+        <h1>🛒 我的商城</h1>
+        <nav>
+            <a href="{% url 'product_list' %}">商品列表</a>
+            <a href="{% url 'cart_list' %}">购物车</a>
+            <a href="{% url 'order_history' %}">我的订单</a>
+            {% if user.is_authenticated %}
+                <a href="{% url 'profile' %}">个人中心</a>
+                <form action="{% url 'logout' %}" method="post" style="display:inline;">
+                    {% csrf_token %}
+                    <button type="submit">登出</button>
+                </form>
+            {% else %}
+                <a href="{% url 'login' %}">登录</a>
+                <a href="{% url 'register' %}">注册</a>
+            {% endif %}
+        </nav>
+    </header>
+
+    <div class="container">
+        {% if messages %}
+        <div id="messages">
+            {% for message in messages %}
+                <div class="message-box message-{{ message.tags }}">{{ message }}</div>
+            {% endfor %}
+        </div>
+        <script>
+        setTimeout(() => {
+            const msgBox = document.getElementById('messages');
+            if (msgBox) {
+                msgBox.style.transition = 'opacity 0.5s';
+                msgBox.style.opacity = '0';
+                setTimeout(() => msgBox.remove(), 500);
+            }
+        }, 4000);
+        </script>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+    </div>
+
+    <footer>
+        &copy; 2025 我的商城
+    </footer>
+
+    {% block extra_script %}{% endblock %}
+</body>
+</html>
+
+

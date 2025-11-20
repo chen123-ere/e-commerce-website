@@ -1,0 +1,304 @@
+{% extends 'base.html' %}
+{% block title %}我的订单{% endblock %}
+
+{% block content %}
+<h1 style="margin-bottom:20px;">订单记录</h1>
+
+<!-- 筛选和批量操作区：修复表单嵌套+新增清除筛选 -->
+<div style="margin-bottom:25px; padding:15px; background:#f9f9f9; border-radius:8px; display:flex; flex-wrap:wrap; gap:15px; align-items:center;">
+    <!-- 状态筛选+搜索：整合到一个form中，避免嵌套 -->
+    <form id="filter-form" method="get" style="display:flex; flex-wrap:wrap; gap:10px; flex:1; align-items:center;">
+        <select name="status" onchange="this.form.submit()" style="padding:6px 10px; border:1px solid #ddd; border-radius:4px; min-width:120px;">
+            <option value="">全部状态</option>
+            <option value="pending" {% if status_pending %}selected{% endif %}>待支付</option>
+            <option value="paid" {% if status_paid %}selected{% endif %}>已支付</option>
+            <option value="cancelled" {% if status_cancelled %}selected{% endif %}>已取消</option>
+            <option value="expired" {% if status_expired %}selected{% endif %}>已过期</option>
+            <option value="refunded" {% if status_refunded %}selected{% endif %}>已退款</option>
+            <option value="failed" {% if status_filter == 'failed' %}selected{% endif %}>支付失败</option>
+            <option value="paying" {% if status_filter == 'paying' %}selected{% endif %}>支付中</option>
+        </select>
+        <input type="text" name="search" placeholder="搜索商品名称..." value="{{ search_query }}"
+               style="flex:1; min-width:200px; padding:6px 10px; border:1px solid #ddd; border-radius:4px;"
+               onkeyup="if(event.key === 'Enter') this.form.submit()">
+        <button type="submit" style="padding:6px 14px; background:#007bff; color:white; border:none; border-radius:4px; cursor:pointer;">
+            筛选
+        </button>
+        <!-- 新增：有筛选条件时显示“清除筛选” -->
+        {% if status_filter or search_query %}
+            <a href="{% url 'order_history' %}" style="padding:6px 14px; background:#fff; color:#666; border:1px solid #ddd; border-radius:4px; text-decoration:none; white-space:nowrap;">
+                清除筛选
+            </a>
+        {% endif %}
+    </form>
+
+    <!-- 批量删除：独立form，按钮显示选中数量 -->
+    <form id="bulk-delete-form" method="post" action="{% url 'bulk_delete_orders' %}" onsubmit="return confirmBulkDelete()">
+        {% csrf_token %}
+        {% if order_list %}
+            <button type="submit" style="padding:6px 14px; background:#dc3545; color:white; border:none; border-radius:4px; cursor:pointer;">
+                批量删除选中订单（<span id="selected-count">0</span>）
+            </button>
+        {% endif %}
+    </form>
+</div>
+
+<form id="filter-form" method="get"></form>
+
+{% if order_list %}
+<!-- 订单列表：优化布局和信息展示 -->
+<div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(350px, 1fr)); gap:20px;">
+    {% for item in order_list %}
+    <div class="order-card" style="border:1px solid #ddd; border-radius:10px; padding:20px; background:#fff; box-shadow:0 2px 6px rgba(0,0,0,0.05); transition:box-shadow 0.2s;">
+        <!-- 订单头部：编号、状态、复选框 -->
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; padding-bottom:10px; border-bottom:1px solid #f0f0f0;">
+            <div>
+                <strong style="font-size:16px;">订单号：{{ item.order.id }}</strong>
+                {% if is_admin %}
+                    <div style="font-size:12px; color:#666; margin-top:4px;">
+                        用户：{{ item.order.user.username }}
+                    </div>
+                {% endif %}
+            </div>
+            <div style="display:flex; align-items:center; gap:10px;">
+    {% if item.order.status != 'pending' %}
+        <input type="checkbox" name="order_ids" value="{{ item.order.id }}" form="bulk-delete-form"
+               style="width:16px; height:16px;">
+    {% else %}
+        <input type="checkbox" disabled title="待支付订单不可删除"
+               style="width:16px; height:16px; opacity:0.5; cursor:not-allowed;">
+    {% endif %}
+
+                <!-- 订单状态标签 -->
+                {% if item.order.status == 'paid' %}
+                    <span id="status-{{ item.order.id }}" style="background:#e6f7ee; color:#28a745; padding:3px 8px; border-radius:4px; font-weight:bold;">已支付 ✅</span>
+                {% elif item.order.status == 'pending' %}
+                    <span id="status-{{ item.order.id }}" style="background:#fff7e6; color:#ff9800; padding:3px 8px; border-radius:4px; font-weight:bold;">待支付 ⏳</span>
+                {% elif item.order.status == 'expired' %}
+                    <span id="status-{{ item.order.id }}" style="background:#fee; color:#e53935; padding:3px 8px; border-radius:4px; font-weight:bold;">已过期 ❌</span>
+                {% elif item.order.status == 'cancelled' %}
+                    <span id="status-{{ item.order.id }}" style="background:#f5f5f5; color:#6c757d; padding:3px 8px; border-radius:4px; font-weight:bold;">已取消 📴</span>
+                {% elif item.order.status == 'refunded' %}
+                    <span id="status-{{ item.order.id }}" style="background:#e6f4ff; color:#17a2b8; padding:3px 8px; border-radius:4px; font-weight:bold;">已退款 💸</span>
+                {% elif item.order.status == 'failed' %}
+                    <span id="status-{{ item.order.id }}" style="background:#fff0f0; color:#dc3545; padding:3px 8px; border-radius:4px; font-weight:bold;">支付失败 ⚠️</span>
+                {% elif item.order.status == 'paying' %}
+                    <span id="status-{{ item.order.id }}" style="background:#e6f7ff; color:#0066cc; padding:3px 8px; border-radius:4px; font-weight:bold;">支付中 🔄</span>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- 商品信息：支持多商品展示 -->
+        <div style="margin-bottom:15px; max-height:100px; overflow-y:auto; padding-right:5px;">
+            {% if item.product_names %}
+                {% for name in item.product_names %}
+                    <div style="padding:5px 0; border-bottom:1px dashed #eee;">
+                        {{ name }}
+                    </div>
+                {% endfor %}
+            {% else %}
+                {% for desc in item.description_items %}
+                    <div style="padding:5px 0; border-bottom:1px dashed #eee;">
+                        {{ desc }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        </div>
+
+        <!-- 订单详情：新增物流信息+退款原因 -->
+<div style="color:#666; font-size:14px; margin-bottom:15px; line-height:1.6;">
+    <p><strong>总金额：</strong><span style="color:#e53935; font-weight:bold;">¥{{ item.total_amount|floatformat:2 }}</span></p>
+    <p><strong>创建时间：</strong>{{ item.order.created_at|date:"Y-m-d H:i" }}</p>
+    {% if item.order.paid_at %}
+        <p><strong>支付时间：</strong>{{ item.order.paid_at|date:"Y-m-d H:i" }}</p>
+        <!-- 新增：已支付订单显示物流状态/单号 -->
+        {% if item.order.logistics_no %}
+            <p><strong>物流单号：</strong>
+                <a href="https://www.kuaidi100.com/chaxun?nu={{ item.order.logistics_no }}" target="_blank" style="color:#007bff; text-decoration:underline;">
+                    {{ item.order.logistics_no }}（查询）
+                </a>
+            </p>
+        {% else %}
+            <p><strong>物流状态：</strong>待发货（1-3个工作日内处理）</p>
+        {% endif %}
+    {% endif %}
+    {% if item.order.refunded_at %}
+        <p><strong>退款时间：</strong>{{ item.order.refunded_at|date:"Y-m-d H:i" }}</p>
+        <!-- 新增：显示退款原因（需Order模型有refund_reason字段） -->
+        {% if item.order.refund_reason %}
+            <p><strong>退款原因：</strong>{{ item.order.refund_reason|truncatechars:30 }}</p>
+        {% endif %}
+    {% endif %}
+    <p><strong>收货地址：</strong>{{ item.address|default:"未填写"|truncatechars:25 }}</p>
+    {% if item.remaining_seconds %}
+        <p><strong style="color:#e53935;">剩余支付时间：</strong>
+            <span id="timer-{{ item.order.id }}" data-seconds="{{ item.remaining_seconds }}" style="color:#e53935; font-weight:bold;"></span>
+        </p>
+    {% endif %}
+</div>
+
+        <!-- 操作按钮区 -->
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px; padding-top:10px; border-top:1px solid #f0f0f0;">
+            <a href="{% url 'order_detail' item.order.id %}" style="color:#007bff; text-decoration:none; font-size:14px;">
+                查看详情 →
+            </a>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+                {% if item.order.status == 'paid' %}
+                    <a href="{% url 'order_refund_confirm' item.order.id %}" style="padding:5px 10px; background:#fff0f0; color:#dc3545; border-radius:4px; font-size:14px; text-decoration:none;">
+                        申请退款
+                    </a>
+                {% elif item.order.status == 'pending' %}
+                    <a href="{% url 'order_pay' item.order.id %}" style="padding:5px 10px; background:#f0fff0; color:#28a745; border-radius:4px; font-size:14px; text-decoration:none;">
+                        去支付
+                    </a>
+                    <a href="{% url 'cancel_order' item.order.id %}" onclick="return confirm('确定要取消订单吗？');"
+                       style="padding:5px 10px; background:#fff7e6; color:#ff6600; border-radius:4px; font-size:14px; text-decoration:none;">
+                        取消订单
+                    </a>
+                {% elif item.order.status == 'failed' %}
+                    <a href="{% url 'order_pay' item.order.id %}" style="padding:5px 10px; background:#f0fff0; color:#28a745; border-radius:4px; font-size:14px; text-decoration:none;">
+                        重新支付
+                    </a>
+                {% endif %}
+                <!-- 所有状态都显示删除按钮（待支付状态除外） -->
+                {% if item.order.status != 'pending' %}
+    <form method="post" action="{% url 'delete_order' item.order.id %}" style="display:inline;">
+        {% csrf_token %}
+        <button type="submit"
+                onclick="return confirm('确定要删除该订单吗？');"
+                style="padding:5px 10px; background:#f5f5f5; color:#6c757d; border-radius:4px; font-size:14px; text-decoration:none; border:none; cursor:pointer;">
+            删除
+        </button>
+    </form>
+{% endif %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- 新增：分页控件（支持快速跳转） -->
+{% if is_paginated %}
+<div style="margin:30px auto; text-align:center; max-width:600px;">
+    <div style="display:inline-flex; align-items:center; gap:10px; padding:5px; border:1px solid #eee; border-radius:6px;">
+        {% if page_obj.has_previous %}
+            <a href="?page={{ page_obj.previous_page_number }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if search_query %}&search={{ search_query }}{% endif %}"
+               style="padding:5px 10px; text-decoration:none; color:#007bff; border-radius:4px; transition:background 0.2s;">
+                上一页
+            </a>
+        {% else %}
+            <span style="padding:5px 10px; color:#ccc; cursor:default;">上一页</span>
+        {% endif %}
+
+        <span style="padding:0 5px; color:#666;">
+            第 {{ page_obj.number }} 页 / 共 {{ page_obj.paginator.num_pages }} 页
+        </span>
+
+        {% if page_obj.has_next %}
+            <a href="?page={{ page_obj.next_page_number }}{% if status_filter %}&status={{ status_filter }}{% endif %}{% if search_query %}&search={{ search_query }}{% endif %}"
+               style="padding:5px 10px; text-decoration:none; color:#007bff; border-radius:4px; transition:background 0.2s;">
+                下一页
+            </a>
+        {% else %}
+            <span style="padding:5px 10px; color:#ccc; cursor:default;">下一页</span>
+        {% endif %}
+
+        <!-- 快速跳转输入框 -->
+        <form method="get" style="display:inline-flex; align-items:center; gap:5px; margin-left:10px;">
+            {% if status_filter %}
+                <input type="hidden" name="status" value="{{ status_filter }}">
+            {% endif %}
+            {% if search_query %}
+                <input type="hidden" name="search" value="{{ search_query }}">
+            {% endif %}
+            <input type="number" name="page" min="1" max="{{ page_obj.paginator.num_pages }}"
+                   value="{{ page_obj.number }}" style="width:50px; padding:5px; border:1px solid #ddd; border-radius:4px; text-align:center;">
+            <button type="submit" style="padding:5px 8px; background:#007bff; color:white; border:none; border-radius:4px; cursor:pointer; font-size:14px;">
+                跳转
+            </button>
+        </form>
+    </div>
+</div>
+{% endif %}
+
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    // 1. 待支付订单倒计时（优化过期后状态更新）
+    document.querySelectorAll('[id^="timer-"]').forEach(el => {
+        let seconds = parseInt(el.dataset.seconds);
+        const id = el.id.replace('timer-', '');
+        const statusEl = document.getElementById('status-' + id);
+
+        function updateTimer() {
+            if (seconds <= 0) {
+                el.textContent = "已过期";
+                if (statusEl) {
+                    statusEl.style.background = "#fee";
+                    statusEl.style.color = "#e53935";
+                    statusEl.textContent = "已过期 ❌";
+                }
+                // 5秒后刷新页面（避免频繁刷新）
+                setTimeout(() => window.location.reload(), 5000);
+                return;
+            }
+            const m = Math.floor(seconds / 60);
+            const s = seconds % 60;
+            el.textContent = `${m}分${s}秒`;
+            seconds--;
+            setTimeout(updateTimer, 1000);
+        }
+        updateTimer();
+    });
+
+    // 2. 订单卡片悬停效果（保留原有）
+    document.querySelectorAll('.order-card').forEach(card => {
+        card.addEventListener('mouseenter', () => {
+            card.style.boxShadow = '0 4px 12px rgba(0,0,0,0.1)';
+        });
+        card.addEventListener('mouseleave', () => {
+            card.style.boxShadow = '0 2px 6px rgba(0,0,0,0.05)';
+        });
+    });
+
+    // 3. 批量删除：实时更新选中数量
+    window.updateSelectedCount = function() {
+        const selectedCheckboxes = document.querySelectorAll('input[name="order_ids"]:checked');
+        document.getElementById('selected-count').textContent = selectedCheckboxes.length;
+    };
+
+    // 4. 批量删除二次确认（提示选中数量）
+    window.confirmBulkDelete = function() {
+        const selectedCount = document.querySelectorAll('input[name="order_ids"]:checked').length;
+        if (selectedCount === 0) {
+            alert("请先选中要删除的订单！");
+            return false;
+        }
+        return confirm(`确定要删除选中的 ${selectedCount} 个订单吗？删除后不可恢复！`);
+    };
+
+    // 初始化选中数量
+    updateSelectedCount();
+});
+</script>
+
+{% else %}
+<!-- 无订单时的友好提示 -->
+<div style="text-align:center; padding:50px 0; background:#f9f9f9; border-radius:8px; color:#666;">
+    <p>暂无订单记录</p>
+    <a href="{% url 'product_list' %}" style="display:inline-block; margin-top:15px; padding:8px 16px; background:#007bff; color:white; border-radius:4px; text-decoration:none;">
+        去逛逛商品
+    </a>
+</div>
+{% endif %}
+{% endblock %}
+
+
+
+
+
+
+
+
+
+
